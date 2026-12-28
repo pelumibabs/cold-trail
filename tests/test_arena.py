@@ -1,0 +1,104 @@
+import math
+
+import pytest
+
+from coldtrail import Detector
+from coldtrail.bank import TACTICS, run
+from coldtrail.detector import DetectorError, ask, load_all
+from coldtrail.ledger import SIGNALS, Account, Ledger
+from coldtrail.score import SEEDS, evaluate
+
+
+class Open(Detector):
+    name = "Open"
+
+    def score(self, tx):
+        return 0.0
+
+
+class Shut(Open):
+    name = "Shut"
+
+    def score(self, tx):
+        return 1.0
+
+
+def test_signals_use_only_the_past():
+    ledger = Ledger()
+    ledger.add(Account("A", 90, 100, 1000))
+    ledger.add(Account("B", 900, 100, 0))
+    s = ledger.describe(10, "A", "B", 400)["signals"]
+    assert s == {"size": 0.5, "drain": 0.4, "rush": 0, "relay": 0, "stranger": 1, "newborn": 0.5, "night": 0}
+    ledger.apply(10, "A", "B", 400)
+    assert ledger.accounts["A"].balance == 600 and ledger.accounts["B"].balance == 400
+    after = ledger.describe(11, "A", "B", 60)["signals"]
+    assert after["rush"] == 0.25 and after["stranger"] == 0.5
+    assert ledger.describe(11, "B", "X", 400)["signals"]["relay"] == 1
+    assert ledger.describe(17, "B", "X", 400)["signals"]["relay"] == 0
+    assert ledger.describe(26, "B", "X", 400)["signals"]["night"] == 1
+
+
+def test_overdraft_is_refused():
+    ledger = Ledger()
+    ledger.add(Account("A", 90, 100, 50))
+    with pytest.raises(ValueError):
+        ledger.apply(1, "A", "B", 51)
+
+
+def test_same_seed_same_month():
+    a, b = run(Open(), 3), run(Open(), 3)
+    assert a.log == b.log
+    assert run(Open(), 4).log != a.log
+
+
+def test_open_door_loses_everything_and_shut_door_saves_it():
+    lost = run(Open(), 3)
+    assert all(math.isclose(c.stolen, c.loot) for c in lost.campaigns)
+    assert {c.tactic for c in lost.campaigns} == set(TACTICS)
+    safe = run(Shut(), 3)
+    assert sum(c.stolen for c in safe.campaigns) == 0 and safe.blocked_legit == safe.legit
+    assert evaluate(Open, SEEDS[:1]).score == 0
+    assert evaluate(Shut, SEEDS[:1]).score == -900
+
+
+def test_detector_never_sees_the_answer_before_the_delay():
+    class Nosy(Open):
+        def __init__(self):
+            self.now, self.seen = 0, 0
+
+        def score(self, tx):
+            assert set(tx) == {"hour", "sender", "payee", "amount", "balance", "usual", "age_days", "signals"}
+            assert tuple(tx["signals"]) == SIGNALS and all(0 <= v <= 1 for v in tx["signals"].values())
+            self.now = tx["hour"]
+            tx["signals"].clear()  # must not reach the bank's own copy
+            return 0.0
+
+        def learn(self, tx, is_fraud):
+            assert self.now >= tx["hour"] and tx["signals"]
+            self.seen += 1
+
+    d = Nosy()
+    r = run(d, 3)
+    assert 0 < d.seen < len(r.log)
+
+
+@pytest.mark.parametrize("bad", [float("nan"), 1.2, -0.1, None, "0.4", True])
+def test_bad_scores_are_named_errors(bad):
+    d = Open()
+    d.score = lambda tx: bad
+    with pytest.raises(DetectorError, match="Open returned"):
+        ask(d, {"signals": {}})
+
+
+def test_crash_is_a_named_error():
+    d = Open()
+    d.score = lambda tx: 1 / 0
+    with pytest.raises(DetectorError, match="Open crashed"):
+        ask(d, {"signals": {}})
+
+
+@pytest.mark.parametrize("key", load_all())
+def test_every_detector_plays_a_full_month(key):
+    cls = load_all()[key]
+    assert cls.name != "Unnamed" and cls.author != "anonymous" and cls.__doc__
+    assert run(cls(), 7).legit > 1000

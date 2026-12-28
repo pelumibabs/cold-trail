@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cold Trail</title>
+<meta name="claude:search" content="Cold Trail is a browser game. Four birds carry 50,000 stolen crumbs across a snowy field, and a fraud-detecting AI watches every transfer. The player picks amounts, routes and waiting times, and tries to get the crumbs out in 48 hours. It also shows a leaderboard of detectors written in Python.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Move the stolen crumbs out before the AI freezes you. A game, an open leaderboard for fraud detectors, and a dataset of tactics people invent.">
+<meta property="og:title" content="Cold Trail">
+<meta property="og:description" content="Can you get 50,000 stolen crumbs past the AI?">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23d3322c'/%3E%3Cpath d='M16 27V12M16 16L7 7M16 16l9-9M16 13V4' stroke='white' stroke-width='3.4' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <a class="brand" href="#play">Cold Trail</a>
+  <nav aria-label="Page"><a href="#leaderboard">Leaderboard</a><a href="#compete">Compete</a><a data-repo="">GitHub</a></nav>
+</header>
+
+<main>
+<section id="play" aria-labelledby="goal">
+  <div class="intro">
+    <h1 id="goal">Get the stolen crumbs out before the AI freezes you</h1>
+    <div class="versus" role="group" aria-label="Choose the AI you play against" id="opponents"></div>
+  </div>
+
+  <div class="field" id="field">
+    <svg class="scene" viewBox="0 0 1200 460" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <path class="hill" d="M0 118Q170 62 380 104T790 84T1200 112V0H0Z"/>
+      <g class="pines" id="pines"></g>
+      <path class="drift" d="M0 250Q260 205 520 246T1200 226V460H0Z"/>
+      <path class="drift two" d="M0 372Q330 322 640 366T1200 344V460H0Z"/>
+    </svg>
+    <svg class="tracks" id="tracks" aria-hidden="true"></svg>
+    <div id="places"></div>
+    <p class="weather" id="weather"></p>
+  </div>
+
+  <div class="strip" id="strip" role="img" aria-label=""></div>
+
+  <div class="desk">
+    <div class="tally">
+      <p class="big"><output id="cashed">0</output> <span>of 50,000 crumbs out</span></p>
+      <p id="clock"></p>
+    </div>
+    <form class="move" id="move">
+      <p class="route" id="route" aria-live="polite"></p>
+      <div class="amount">
+        <label for="amount">Crumbs to send</label>
+        <input id="amount" inputmode="numeric" autocomplete="off">
+        <input id="slide" type="range" min="0" max="100" value="20" aria-label="Share of the balance">
+        <div class="shares" id="shares"></div>
+      </div>
+      <button class="go" id="send">Send</button>
+      <div class="waits" role="group" aria-label="Wait and let the trail cool"><span>Or wait</span><b id="waits"></b></div>
+    </form>
+    <div class="verdict" id="verdict" aria-live="polite"></div>
+  </div>
+</section>
+
+<section id="ending" hidden aria-labelledby="result">
+  <h2 id="result" tabindex="-1"></h2>
+  <p id="lesson"></p>
+  <ol class="steps" id="steps" aria-label="Every transfer, coolest to hottest colour"></ol>
+  <div class="acts">
+    <button id="copy" class="go">Copy result</button>
+    <button id="again">Try this field again</button>
+    <button id="fresh">New field</button>
+    <a id="donate" class="btn">Donate this game</a>
+  </div>
+  <p class="fine" id="donateNote">Donating opens a GitHub issue with your moves filled in. The issue is public and shows your GitHub name. Only the moves go into the dataset, free for anyone to use (CC0).</p>
+</section>
+
+<section id="leaderboard">
+  <h2>Who catches the most, and bothers the fewest</h2>
+  <p>Every detector guards the same simulated bank for eight months. Fraud changes tactics each week. Blocking 1% of honest transfers costs 10 points.</p>
+  <div class="board" id="board"></div>
+</section>
+
+<section id="compete">
+  <div>
+    <h2>Think you can write a better one?</h2>
+    <p>A detector is one Python file. It sees each transfer with seven signals, and returns how suspicious it looks. At 0.5 the transfer is blocked. Open a pull request and other people can play against yours here.</p>
+    <p><a class="btn go" data-repo="/blob/main/CONTRIBUTING.md">Enter a detector</a></p>
+  </div>
+<pre tabindex="0"><code>from coldtrail import Detector
+
+class NightWatch(Detector):
+    """Distrusts big transfers after midnight."""
+    name = "Night Watch"
+    author = "your-github-name"
+
+    def score(self, tx):
+        s = tx["signals"]
+        return 0.9 if s["night"] and s["size"] > 0.3 else 0.1</code></pre>
+  <dl id="signals"></dl>
+</section>
+</main>
+
+<footer><p>Everything here is simulated. No real bank, customer or payment system is modelled. MIT licence, by <a href="https://github.com/pelumibabs">Daniel Babs</a>.</p></footer>
+
+<script src="weights.js"></script>
+<script src="engine.js"></script>
+<script src="leaderboard.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -42,13 +42,13 @@ Then open a pull request. Once it's merged, people can play against your detecto
 <!-- leaderboard -->
 | # | Detector | Score | Money saved | Honest transfers blocked | Right when fraud is rare | By |
 |--:|---|--:|--:|--:|--:|---|
-| 1 | [Thicket](coldtrail/detectors/thicket.py) | **86.5** ± 0.6 | 90% | 0.37% | 20% | [@pelumibabs](https://github.com/pelumibabs) |
-| 2 | [Murmur](coldtrail/detectors/murmur.py) | **85.3** ± 0.6 | 91% | 0.61% | 13% | [@pelumibabs](https://github.com/pelumibabs) |
-| 3 | [Flock](coldtrail/detectors/flock.py) | **69.9** ± 0.9 | 76% | 0.66% | 17% | [@pelumibabs](https://github.com/pelumibabs) |
-| 4 | [Spike](coldtrail/detectors/spike.py) | **63.5** ± 0.5 | 68% | 0.44% | 13% | [@pelumibabs](https://github.com/pelumibabs) |
-| 5 | [Scorecard](coldtrail/detectors/scorecard.py) | **55.5** ± 0.9 | 63% | 0.75% | 7% | [@pelumibabs](https://github.com/pelumibabs) |
-| 6 | [Apprentice](coldtrail/detectors/apprentice.py) | **53.4** ± 1.0 | 68% | 1.46% | 9% | [@pelumibabs](https://github.com/pelumibabs) |
-| 7 | [Rulebook](coldtrail/detectors/rulebook.py) | **20.1** ± 1.1 | 65% | 4.53% | 1% | [@pelumibabs](https://github.com/pelumibabs) |
+| 1 | [Thicket](coldtrail/detectors/thicket.py) | **86.8** ± 0.6 | 90% | 0.36% | 20% | [@pelumibabs](https://github.com/pelumibabs) |
+| 2 | [Murmur](coldtrail/detectors/murmur.py) | **85.6** ± 0.6 | 92% | 0.63% | 13% | [@pelumibabs](https://github.com/pelumibabs) |
+| 3 | [Flock](coldtrail/detectors/flock.py) | **71.0** ± 0.7 | 77% | 0.62% | 17% | [@pelumibabs](https://github.com/pelumibabs) |
+| 4 | [Spike](coldtrail/detectors/spike.py) | **62.5** ± 0.6 | 67% | 0.43% | 13% | [@pelumibabs](https://github.com/pelumibabs) |
+| 5 | [Scorecard](coldtrail/detectors/scorecard.py) | **53.2** ± 0.9 | 61% | 0.75% | 7% | [@pelumibabs](https://github.com/pelumibabs) |
+| 6 | [Apprentice](coldtrail/detectors/apprentice.py) | **52.3** ± 0.9 | 66% | 1.41% | 9% | [@pelumibabs](https://github.com/pelumibabs) |
+| 7 | [Rulebook](coldtrail/detectors/rulebook.py) | **15.7** ± 1.1 | 62% | 4.66% | 1% | [@pelumibabs](https://github.com/pelumibabs) |
 <!-- /leaderboard -->
 
 **`Thicket` is the one to beat:** a hundred boosted trees, the standard tool for this job. `Murmur`, twenty-four spiking neurons on every account, is one or two points behind it.

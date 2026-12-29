@@ -2,6 +2,7 @@ import ast
 import importlib
 import json
 import math
+import os
 import random
 import subprocess
 import sys
@@ -292,13 +293,14 @@ class Spy(Detector):
             frame = frame.f_back
         return 1.0 if "coldtrail.bank" in sys.modules or "coldtrail.score" in sys.modules else 0.0
 """
-    file = DETECTORS / "zz_spy.py"
+    key = f"zz_spy_{os.getpid()}"  # its own name, so two test runs at once don't meet
+    file = DETECTORS / f"{key}.py"
     file.write_text(spy)
     try:
-        with Booth("zz_spy") as booth:
+        with Booth(key) as booth:
             assert all(s == 0 for _, _, s in run(booth, 3).log[:200])
         importlib.invalidate_caches()
-        assert run(load("zz_spy")(), 3).log[0][2] == 1  # the same spy, let loose next to the simulator
+        assert run(load(key)(), 3).log[0][2] == 1  # the same spy, let loose next to the simulator
     finally:
         file.unlink()
 
@@ -322,11 +324,12 @@ class Dice(Detector):
     def score(self, tx):
         return 0.0
 """
-    before, file = random.Random, DETECTORS / "zz_dice.py"
+    before, key = random.Random, f"zz_dice_{os.getpid()}"
+    file = DETECTORS / f"{key}.py"
     file.write_text(loaded)
     try:
-        assert describe("zz_dice", [5])["name"] == "Dice" and month("zz_dice")["order"] == run(Open(), SEEDS[0]).order
-        assert random.Random is before and "coldtrail.detectors.zz_dice" not in sys.modules
+        assert describe(key, [5])["name"] == "Dice" and month(key)["order"] == run(Open(), SEEDS[0]).order
+        assert random.Random is before and f"coldtrail.detectors.{key}" not in sys.modules
     finally:
         file.unlink()
 

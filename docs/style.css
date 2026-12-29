@@ -23,7 +23,7 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 
 /* The field */
 #play { position: relative; }
-.stage { position: relative; height: clamp(500px, 66vh, 700px); background: #2264c4; overflow: hidden; }
+.stage { position: relative; height: clamp(460px, 58vh, 700px); background: #2264c4; overflow: hidden; }
 #scene { position: absolute; inset: 0; width: 100%; height: 100%; }
 header { position: absolute; left: var(--edge); top: 18px; color: #fff; pointer-events: none; }
 h1 { font: 400 clamp(2.6rem, 6.2vw, 5.4rem)/1 "Climate Crisis", "Familjen Grotesk", sans-serif; letter-spacing: -.01em; font-variation-settings: "YEAR" var(--melt, 1979); transition: font-variation-settings 1s; }
@@ -57,12 +57,12 @@ nav a { padding: 9px 12px 11px; color: #fff; font-weight: 600; text-decoration: 
 .goal:nth-of-type(1) { left: 33.3%; } .goal:nth-of-type(2) { left: 66.6%; } .goal:nth-of-type(3) { left: 100%; }
 .goal small { display: block; font-size: .9rem; font-weight: 600; line-height: 1.2; color: var(--soft); }
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.levels { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 16px var(--edge) 0; }
+.levels { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 0 var(--edge) 44px; }
 .levels p { font-weight: 600; margin-right: 6px; }
 .levels fieldset { display: flex; gap: 8px; } .levels fieldset button { white-space: nowrap; border-color: var(--line); gap: 8px; } .levels small { font-size: .9rem; font-weight: 500; color: var(--soft); }
 .levels [aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: #fff; } .levels [aria-pressed=true] small { color: #d5d2f3; }
 #watch { margin-left: auto; }
-.desk { display: grid; grid-template-columns: minmax(190px, .8fr) minmax(0, 1.7fr) minmax(0, 1.35fr); gap: 20px 40px; padding: 20px var(--edge) 44px; align-items: start; }
+.desk { display: grid; grid-template-columns: minmax(190px, .8fr) minmax(0, 1.7fr) minmax(0, 1.35fr); gap: 20px 40px; padding: 20px var(--edge) 24px; align-items: start; }
 #cashed { display: block; font: 400 clamp(2rem, 3.3vw, 2.9rem)/1.1 "Climate Crisis", sans-serif; }
 .tally span { font-weight: 600; } #clock, #gate { margin-top: 4px; color: var(--soft); }
 .move { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px 18px; align-items: center; }
@@ -122,7 +122,7 @@ footer { padding: 22px var(--edge); border-top: 1px solid var(--line); font-size
   #compete > div { grid-area: 1 / 1; } #compete pre { grid-area: 2 / 1; } #signals { grid-area: 3 / 1; }
 }
 @media (max-width: 640px) {
-  .stage { height: 600px; }
+  .stage { height: 550px; }
   header { top: 62px; max-width: 62vw; } h1 { font-size: 2.4rem; } header p { font-size: .92rem; margin-top: 8px; padding: 4px 10px 6px; }
   nav { left: 12px; right: auto; top: 10px; } nav a { padding: 9px 9px 11px; font-size: .95rem; }
   .place { width: 112px; margin-left: -56px; }
@@ -131,9 +131,9 @@ footer { padding: 22px var(--edge); border-top: 1px solid var(--line); font-size
   .levels fieldset { width: 100%; gap: 6px; order: 2; } .levels fieldset button { flex: 1 1 auto; padding-inline: 4px; font-size: .95rem; } .levels small { display: none; } #watch { margin: 0; order: 1; }
   .levels p { flex: 1; }
   .desk { grid-template-columns: minmax(0, 1fr); gap: 16px; padding-top: 16px; }
-  .tally { grid-area: 1 / 1; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: end; gap: 4px 12px; } #clock { grid-area: 1 / 2; text-align: right; line-height: 1.3; } .goals { grid-area: 2 / 1 / 3 / 3; margin-right: 22px; } #gate { grid-area: 3 / 1 / 4 / 3; margin: 0; line-height: 1.3; }
+  .tally { grid-area: 3 / 1; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: end; gap: 4px 12px; } #clock { grid-area: 1 / 2; text-align: right; line-height: 1.3; } .goals { grid-area: 2 / 1 / 3 / 3; margin-right: 22px; } #gate { grid-area: 3 / 1 / 4 / 3; margin: 0; line-height: 1.3; }
   .verdict { grid-area: 2 / 1; }
-  .move { grid-area: 3 / 1; grid-template-columns: minmax(0, 1fr); } .route { grid-area: 1 / 1; } .move > .go { grid-area: 4 / 1; min-height: 56px; } .waits { grid-area: 5 / 1; }
+  .move { grid-area: 1 / 1; grid-template-columns: minmax(0, 1fr); } .route { grid-area: 1 / 1; } .move > .go { grid-area: 4 / 1; min-height: 56px; } .waits { grid-area: 5 / 1; }
   .signals { gap: 4px; font-size: .76rem; }
   .waits button { padding-inline: 2px; }
   .waits b { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: 100%; }

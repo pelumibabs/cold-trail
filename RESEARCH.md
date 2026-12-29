@@ -1,10 +1,10 @@
 # What Cold Trail has shown so far
 
-Everything here is about simulated fraud and small models. The scores are explained in the [README](README.md#beat-the-leaderboard).
+Everything here is about simulated fraud and small models, and most of it is about one simulated bank. The [second section](#does-any-of-it-carry-over) tests it on payments made up by other people. The scores are explained in the [README](README.md#beat-the-leaderboard).
 
 ## Do the spiking neurons help?
 
-Their memory does, when nothing else remembers for them. The spikes themselves cost points.
+At this bank their memory does, when nothing else remembers for them. The spikes themselves cost points.
 
 `Murmur` is a small spiking network. Its neurons add up what they see, leak at their own speed and fire, and a listener adds up the spikes and decides. 99% of the spikes happen in transfers that go through, so they carry news long before anything is blocked. I trained three versions the same way, straight on the leaderboard's score, six times each from different starts. These are their scores on 40 months nobody trained on, first with everything `Murmur` sees, then with only the transfer itself:
 
@@ -20,6 +20,41 @@ In brackets are the lowest and highest of the six runs.
 - **Spikes:** a whole spike says less than a smooth signal, and it shows: about 2 points when the network sees everything and 10 when it doesn't. What spikes can offer is cheap computing, on chips built for them, and this test doesn't measure that.
 
 On the same 40 months `Thicket` scored 87.1. `Murmur` is the best of six spiking runs, picked on months kept for choosing, and on four later sets of 30 to 40 new months it came between 1.0 and 2.4 points behind `Thicket`. Earlier versions of the README first said that spiking helps, then that spikes add nothing. Both came from weak tests: the first had no version with memory and no spikes, and in the second a neuron could only fire at the moment of a block, so its spikes had almost nothing to say. This is a result about one small network, one way of training it, three learning rates and one simulated bank. `python tools/neurons.py` repeats it.
+
+## Does any of it carry over?
+
+Mostly not, and that is worth knowing. The [Fraud Detection Handbook](https://github.com/Fraud-Detection-Handbook/fraud-detection-handbook) by Le Borgne, Siblini, Lebichot and Bontempi (2022) comes with 1.75 million simulated card payments from 5,000 customers. 0.84% of them are fraud: very large payments, hacked shops, and stolen cards that suddenly spend five times as much. Nobody made them with Cold Trail in mind.
+
+The measure is average precision, from 0 to 1. Guessing gets less than 0.01. A fraud becomes known a week later, and the test weeks run from August 8 to September 30.
+
+**Untouched, the detectors are almost blind.** I gave them the signals worked out from these payments. Balances and account ages aren't in the data, so those signals stayed calm.
+
+| Detector, as it is on the leaderboard | Average precision |
+|---|--:|
+| Apprentice | **0.29** |
+| Rulebook | 0.03 |
+| Flock | 0.03 |
+| Scorecard | 0.02 |
+| Spike | 0.01 |
+| Thicket | 0.01 |
+| Murmur | 0.01 |
+
+The one that copes is `Apprentice`, second to last at Cold Trail's bank. It is the only one that keeps learning as the truth comes in. A high score on one bank says very little about the next one, and going on learning was worth more than everything the others had learned.
+
+**Taught again on the spring payments, the trees still win and the memory doesn't help.** The networks are the three from the first section, six runs each:
+
+| | Sees everything | Sees only the payment |
+|---|--:|--:|
+| Boosted trees, `Thicket`'s recipe | **0.63** | 0.24 |
+| No memory, smooth signal | **0.61** (0.60 to 0.62) | **0.25** (0.25 to 0.25) |
+| Leaking memory, smooth signal | 0.57 (0.56 to 0.58) | 0.22 (0.21 to 0.23) |
+| Leaking memory, spikes | 0.57 (0.56 to 0.58) | 0.20 (0.18 to 0.20) |
+
+- **Trees come first here too.** That is the one result that holds in both places.
+- **Memory:** at Cold Trail's bank it was worth 29 points or more to a network that saw only the transfer. Here it costs a little. The past isn't useless: tell the trees what a customer usually spends and they go from 0.24 to about 0.3. These small networks had the means to remember that and didn't learn to.
+- **Spikes** cost nothing I could measure when the network sees everything, and about 0.02 when it doesn't.
+
+As a check on the setup, in the Handbook's own test week the trees reach 0.62. The book reports 0.61 for logistic regression, 0.64 for XGBoost and 0.66 for a random forest, trained on one week with different inputs, so it isn't the same race. `python tools/outside.py` repeats all of this in about an hour and a half.
 
 ## A good bank guard isn't always a good owl
 
@@ -64,7 +99,7 @@ I wouldn't bet that the list is complete. If you find another, please [open an i
 
 ## What this can't tell you
 
-- **Nothing here has met real payments.** The bank, its customers and its thieves are all made up by one person, who also wrote the detectors. The next honest test is data from somewhere else.
+- **Nothing here has met real payments.** Cold Trail's bank, its customers and its thieves are made up by one person, who also wrote the detectors. The payments from the Handbook are somebody else's, but they are simulated too.
 - **The networks are tiny.** A result about 24 neurons says little about a large network, or about spiking hardware, where the cost of computing is the point.
 - **The thieves don't adapt.** At the bank they follow a script whatever the detector does. Only the game has thieves who learn.
 

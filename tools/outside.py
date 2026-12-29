@@ -243,7 +243,7 @@ def attempt(job):
 
 
 def trees(job):
-    """Thicket's recipe, on every fraud of the spring and a tenth of the honest payments, which then count ten times."""
+    """Trees grown with Thicket's recipe, on every fraud of the spring and a tenth of the honest payments, which then count ten times."""
     from sklearn.ensemble import GradientBoostingClassifier
 
     folder, columns, depth, rate = job
@@ -278,6 +278,9 @@ if __name__ == "__main__":
         for sight, columns in (("full", list(range(len(NAMES)))), ("bare", ITSELF)):
             grown = max(pool.map(trees, [(folder, columns, depth, rate) for depth, rate in ((3, 0.12), (4, 0.06), (4, 0.12), (5, 0.06))]), key=lambda m: m["choose"])
             print(sight, "trees     ", "  ".join(f"{n} {a:.3f}" for n, a in grown.items()), flush=True)
+            if sight == "bare":  # is there anything in the past worth remembering?
+                more = trees((folder, [0, *ITSELF], 4, 0.12))
+                print(sight, "trees that also know the customer's usual amount", "  ".join(f"{n} {a:.3f}" for n, a in more.items()), flush=True)
             tuned = list(pool.map(attempt, [(folder, sight, k, s, r) for r in RATES for s in TRIES for k in KINDS]))
             rate = {k: max(RATES, key=lambda r: mean(d[3]["choose"] for d in tuned if d[0] == k and d[2] == r)) for k in KINDS}
             print(sight, "learning rates", rate, flush=True)

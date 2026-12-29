@@ -11,7 +11,7 @@ No signup, nothing to install. [![check](https://github.com/pelumibabs/cold-trai
 You have four birds, 48 hours and 50,000 crumbs that aren't yours. The owl is a working fraud detector, a different one each day: fixed rules, logistic regression, boosted trees or spiking neurons. It scores every transfer, and at 50% suspicion the account freezes with the crumbs in it. Your trail glows while it's warm and fades as it cools, so sometimes the best move is to wait.
 
 - **One field a day.** Everyone gets the same birds, the same gate and one try. There are three feathers to win.
-- **See how it's done.** When you finish, watch the best of 84 scripted thieves on your field, and see how other players did.
+- **See how it's done.** The page suggests what to send and when to rest. When you finish, watch the best of 84 scripted thieves on your field, and see how other players did.
 - **Dare a friend.** A link holds your whole game. They can watch it, then try to beat it.
 
 ## Beat the leaderboard
@@ -60,7 +60,8 @@ Score is the share of money saved, minus 10 points for every 1% of honest transf
 ## What it has shown so far
 
 - **A good bank guard isn't always a good owl.** `Thicket` is far ahead of `Spike` at the bank, yet in the game it is no harder to rob.
-- **Memory helps, spikes cost.** I trained the same small network 36 times. With only the transfer itself to look at, a leaking memory is worth 29 points or more. Sending whole spikes in place of a smooth signal costs about 2 points when the network sees everything, and 10 when it doesn't.
+- **A high score doesn't travel.** On 1.75 million payments simulated by [other researchers](RESEARCH.md#does-any-of-it-carry-over), every detector here goes nearly blind, except `Apprentice`, the one that keeps learning.
+- **Neither does a finding.** At this bank, memory is worth 29 points or more to a small network that sees only the transfer, and sending whole spikes costs 2 to 10. On the other payments the same memory doesn't help. Boosted trees win in both places.
 - **Simulated fraud leaks.** Six giveaways and four ways to rig the scoring have been found and closed here. One giveaway was worth 92 points to five lines of code.
 
 The tests, the numbers and what they don't show are in [RESEARCH.md](RESEARCH.md).
@@ -86,7 +87,7 @@ Posted games also feed an open dataset, [`data/games.jsonl`](data/). It starts e
 
 ## Good to know
 
-- **It's a simulation.** A high score here doesn't mean a detector would work on real payments, and the thieves at the bank follow a script.
+- **It's a simulation.** A high score here doesn't mean a detector would work on real payments, or even at [another simulated bank](RESEARCH.md#does-any-of-it-carry-over).
 - **It teaches no real laundering.** There are no real limits, institutions or payment systems in it.
 - **It has no tracking, framework or build step.** The game is plain JavaScript drawn on a canvas, and the arena is plain Python. The tests play 300 random games in both and compare every balance, signal and score.
 

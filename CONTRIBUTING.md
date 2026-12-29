@@ -31,6 +31,7 @@ A fresh detector is made for every month, so you can keep state in `self`. Add `
 
 ## Ideas nobody has tried yet
 
+- **Never stop learning.** `Apprentice` is near the bottom here, yet it was the only one that coped with [someone else's payments](RESEARCH.md#does-any-of-it-carry-over). A strong detector that also keeps learning might do both.
 - **Follow the money.** Treat accounts as a graph and score how close a payee is to accounts that were reported.
 - **Know the customer.** Learn each account's own rhythm, its hours and its amounts, and flag what doesn't fit.
 - **Ask how surprised you are.** A Bayesian or hidden Markov model of what each tactic looks like, updated with every transfer.
@@ -49,6 +50,7 @@ python tools/balance.py                    # how much a player can get out
 python tools/train.py                      # train Spike, Flock and the scorecard again
 pip install jax && python tools/neurons.py          # train Murmur and repeat the spiking test (over an hour)
 pip install scikit-learn && python tools/grow.py    # grow the trees again
+python tools/outside.py path/to/data       # repeat the tests on outside payments (see the top of the file)
 node tools/art.js                          # redraw the pictures (see the top of the file)
 ```
 

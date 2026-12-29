@@ -33,7 +33,7 @@ def test_signals_use_only_the_past():
     ledger.apply(10, "A", "B", 400)
     assert ledger.accounts["A"].balance == 600 and ledger.accounts["B"].balance == 400
     after = ledger.describe(11, "A", "B", 60)["signals"]
-    assert after["rush"] == 0.25 and after["stranger"] == 0.5
+    assert after["rush"] == pytest.approx(0.25) and after["stranger"] == pytest.approx(0.5)
     assert ledger.describe(11, "B", "X", 400)["signals"]["relay"] == 1
     assert ledger.describe(17, "B", "X", 400)["signals"]["relay"] == 0
     assert ledger.describe(26, "B", "X", 400)["signals"]["night"] == 1

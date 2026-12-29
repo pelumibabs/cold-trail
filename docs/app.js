@@ -126,7 +126,10 @@
     if (!quiet || dt >= 30) {
       before = now; fx.fresh = false;
       advance(now, dt);
-      if (!seen) { if (run) wake(); return; }
+      if (!seen) {
+        if (run) wake();
+        return;
+      }
       const p = picture(now); brush.setTransform(p.dpr, 0, 0, p.dpr, 0, 0); S.draw(brush, W, H, p, now);
     }
     // A walk always finishes, even if the reader has scrolled the field away.
@@ -139,7 +142,8 @@
     W = stage.clientWidth; H = stage.clientHeight;
     const q = Math.min(2, devicePixelRatio || 1);
     if (canvas.width !== Math.round(W * q) || canvas.height !== Math.round(H * q)) { canvas.width = Math.round(W * q); canvas.height = Math.round(H * q); }
-    fx.look = null; setPlaces(); drawTrace(); refresh();
+    fx.look = null; setPlaces(); if (game) drawPlaces();
+    drawTrace(); refresh();
   }
 
   function passTime() {
@@ -177,7 +181,7 @@
     c.width = Math.round(w * q); c.height = Math.round(h * q); x.setTransform(q, 0, 0, q, 0, 0);
     const done = run ? game.trail.slice(0, -1) : game.trail;
     C.trace(x, w, h, { trail: done, hour: run ? run.hour : game.hour, start: E.START_HOUR, hours: E.HOURS, limit: E.BLOCK_AT, shut: (h) => !game.gateOpen(h), spike: game.detector.level ? { make: foe.make, tau: M[foe.key].tau } : null, empty: "Your trail shows up here" });
-    c.setAttribute("aria-label", `Suspicion over time. ${done.length ? done.map((t) => `${title(t.sender)} to ${title(t.payee)}, ${Math.round(t.score * 100)}%${t.blocked ? ", frozen" : ""}`).join("; ") : "No transfers yet"}.`);
+    say(c, `Suspicion over time. ${done.length ? done.map((t) => `${title(t.sender)} to ${title(t.payee)}, ${Math.round(t.score * 100)}%${t.blocked ? ", frozen" : ""}`).join("; ") : "No transfers yet"}.`);
   }
 
   function drawClock() {
@@ -214,7 +218,7 @@
   const CALM = [[[0, 16], [0, 1], SIGNALS.size[0]], [[1], [0], SIGNALS.drain[0]], [[2, 10, 11, 12, 13], [0, 0, 0, 0, 0], "it has sent a lot this week"], [[3], [0], SIGNALS.relay[0]],
     [[4, 14, 15], [0.1, 0, 0], (x) => x[14] > 2 ? "it keeps paying the same account" : SIGNALS.stranger[0]], [[5, 17], [0, 900], SIGNALS.newborn[0]], [[6], [0], SIGNALS.night[0]], [[7], [10], "hardly anyone else pays that account"]];
   function votes(x) {
-    const vote = (v) => globalThis.COLD_TRAIL_TREES.trees.reduce((sum, t) => { while (typeof t === "object") t = v[t[0]] <= t[1] ? t[2] : t[3]; return sum + t; }, 0), all = vote(x);
+    const vote = (v) => globalThis.COLD_TRAIL_TREES.trees.reduce((sum, tree) => sum + E.follow(tree, v), 0), all = vote(x);
     return CALM.map(([at, to, text]) => [all - vote(x.map((v, i) => at.includes(i) ? to[at.indexOf(i)] : v)), text]).filter(([d]) => d > 0.3).sort((a, b) => b[0] - a[0]).slice(0, 2).map(([, text]) => typeof text === "string" ? text : text(x));
   }
 
@@ -293,12 +297,15 @@
     if (a) $("amount").value = num(Math.max(1, Math.min(to ? game.room(to) : Infinity, Math.floor(a.balance * part))));
   }
 
+  // A first amount that no built-in owl freezes. tests/test_game.py checks it.
+  const suggest = () => share(from === "Loot" ? E.FIRST_SHARE : 0.2);
+
   function pick(id) {
     if (held()) return;
     const has = game.accounts[id]?.balance > 0;
     if (id === from) { from = to = null; }
     else if (from) { to = id; if (typed() > game.room(to) && game.room(to) > 0) $("amount").value = num(game.room(to)); }
-    else if (has) { from = id; to = null; share(0.2); }
+    else if (has) { from = id; to = null; suggest(); }
     drawPlaces(); drawMove(); refresh();
     if (!from && !has) say($("route"), id === "Exit" ? "Pick a sender first. The exit only receives." : `${title(id)} has no crumbs to send yet.`);
   }
@@ -311,7 +318,8 @@
     const seen = game.detector.look?.(game.describe(sender, payee, amount));
     const t = game.send(sender, payee, amount);
     t.why = seen ? votes(seen) : reasons(t, prior, crowd ? M[foe.key].lonely * t.signals.stranger / (1 + crowd.size) : 0);
-    return last = t;
+    last = t;
+    return t;
   }
 
   // Makes the transfer at once, then draws the walk. The verdict shows when the walk ends.
@@ -342,7 +350,10 @@
   };
   function wait(h) { game.wait(h); save(); passTime(); draw(); if (game.over && !watching) finish(); }
 
-  function finish() { if ($("ending").hidden) return; $("ending").scrollIntoView({ behavior: calm.matches ? "auto" : "smooth", block: "center" }); $("result").focus({ preventScroll: true }); }
+  function finish() {
+    if ($("ending").hidden) return;
+    $("ending").scrollIntoView({ behavior: calm.matches ? "auto" : "smooth", block: "center" }); $("result").focus({ preventScroll: true });
+  }
 
   function begin(seed, level = foe, how = "free") {
     if (!par || !game || game.seed !== seed || foe !== level) par = LEVELS.includes(level) ? E.par(seed, level.make) : 0;
@@ -350,7 +361,7 @@
     foe = level; from = "Loot"; to = null; last = null; run = null; walked = null;
     game = new E.Game(seed, foe.make()); shown = snapshot();
     Object.assign(fx, { hour: game.hour, hourTo: game.hour, ice: {}, puff: null });
-    share(0.2); draw();
+    suggest(); draw();
   }
 
   const nap = (ms) => new Promise((ok) => setTimeout(ok, ms));
@@ -409,15 +420,27 @@
 
   /* ---------- fixed parts ---------- */
 
-  for (const a of document.querySelectorAll("[data-repo]")) a.href = REPO + a.dataset.repo;
-  $("opponents").replaceChildren(...LEVELS.map((l) => { const b = el("button", { type: "button", onclick: () => { stopWatching(); if (mode === "free" && l === foe && !game.over) return; begin(practice(), l); save(); } }, l.name, el("small", { textContent: l.hint })); b.dataset.key = l.key; return b; }));
+  function practise(level) {
+    stopWatching();
+    if (mode === "free" && level === foe && !game.over) return;
+    begin(practice(), level); save();
+  }
+  $("opponents").replaceChildren(...LEVELS.map((l) => { const b = el("button", { type: "button", onclick: () => practise(l) }, l.name, el("small", { textContent: l.hint })); b.dataset.key = l.key; return b; }));
   $("shares").replaceChildren(...[[.1, "10%"], [.25, "25%"], [.5, "Half"], [1, "All"]].map(([p, t]) => el("button", { type: "button", textContent: t, onclick: () => { share(p); drawMove(); } })));
   $("waits").replaceChildren(...E.WAITS.map((h) => el("button", { type: "button", textContent: h === 1 ? "1 hour" : `${h} hours`, onclick: () => wait(h) })));
   $("slide").oninput = () => { share($("slide").value / 100); drawMove(); };
   $("amount").oninput = drawMove;
-  $("amount").onchange = () => { const n = typed(); if (Number.isFinite(n)) $("amount").value = num(n); drawMove(); };
+  $("amount").onchange = () => {
+    const n = typed();
+    if (Number.isFinite(n)) $("amount").value = num(n);
+    drawMove();
+  };
   $("watch").onclick = () => { if (watching || game.recorded) stopWatching(); else watchHeist(); };
-  $("sight").onclick = () => { fx.sightTo = fx.sightTo ? 0 : 1; if (calm.matches) fx.sight = fx.sightTo; $("sight").setAttribute("aria-pressed", !!fx.sightTo); say($("sight"), fx.sightTo ? "Back to daylight" : "See what the owl sees"); refresh(); };
+  $("sight").onclick = () => {
+    fx.sightTo = fx.sightTo ? 0 : 1;
+    if (calm.matches) fx.sight = fx.sightTo;
+    $("sight").setAttribute("aria-pressed", !!fx.sightTo); say($("sight"), fx.sightTo ? "Back to daylight" : "See what the owl sees"); refresh();
+  };
   $("daily").onclick = () => { stopWatching(); if (doneToday()) say($("route"), `Today's heist is done. Come back tomorrow, or practise against any owl.`); else playToday(); };
   $("dareWatch").onclick = () => watchHeist(friend);
   $("darePlay").onclick = () => { begin(friend.seed, friend.level, "friend"); $("play").scrollIntoView({ behavior: calm.matches ? "auto" : "smooth" }); };
@@ -446,15 +469,22 @@
     if (!data || !w) return;
     c.width = Math.round(w * q); c.height = Math.round(h * q);
     const x = c.getContext("2d"); x.setTransform(q, 0, 0, q, 0, 0); C.month(x, w, h, data, WEEKS, Object.values(viewing.by_tactic));
-    c.setAttribute("aria-label", `${viewing.name}, one month. Money saved by tactic: ${WEEKS.map((n, i) => `${n} ${Math.round(Object.values(viewing.by_tactic)[i] * 100)}%`).join(", ")}.`);
+    say(c, `${viewing.name}, one month. Money saved by tactic: ${WEEKS.map((n, i) => `${n} ${Math.round(Object.values(viewing.by_tactic)[i] * 100)}%`).join(", ")}.`);
   }
   const lookAt = (r) => { viewing = r; drawMonth(); };
+  function playRow(row, level) {
+    if (busy) return;
+    stopWatching();
+    if (!level) { playPython(row, practice()); return; }
+    begin(practice(), level); save();
+    $("play").scrollIntoView();
+  }
   $("board").replaceChildren(...BOARD.rows.map((r) => {
     const level = LEVELS.find((l) => l.key === r.key), card = el("article", { className: "entry" },
       el("h3", {}, r.name, el("b", { textContent: r.score.toFixed(1) })),
       el("p", { textContent: `${r.about} By @${r.author}. Saves ${Math.round(r.saved * 100)}% of the money and blocks ${(r.false_blocks * 100).toFixed(2)}% of honest transfers.` }),
       el("div", {}, el("button", { type: "button", textContent: "See its month", onclick: () => lookAt(r) }),
-        el("button", { type: "button", textContent: "Play it", onclick: () => { if (busy) return; stopWatching(); if (level) { begin(practice(), level); save(); $("play").scrollIntoView(); } else playPython(r, practice()); } })));
+        el("button", { type: "button", textContent: "Play it", onclick: () => playRow(r, level) })));
     card.dataset.key = r.key;
     return card;
   }));
@@ -468,10 +498,10 @@
     if (!level || !Array.isArray(old?.moves) || !old.moves.length) return false;
     try {
       begin(old.seed, level, how);
-      for (const [kind, ...a] of old.moves) kind === "send" ? act(...a) : game.wait(...a);
+      for (const [kind, ...a] of old.moves) { if (kind === "send") act(...a); else game.wait(...a); }
       if (game.over && how !== "daily") return false;
       if (game.locked.has(from) || !game.accounts[from].balance) from = null;
-      shown = snapshot(); fx.hour = fx.hourTo = game.hour; share(0.2); draw();
+      shown = snapshot(); fx.hour = fx.hourTo = game.hour; suggest(); draw();
       return true;
     } catch { return false; }
   }

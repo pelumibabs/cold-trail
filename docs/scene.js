@@ -16,7 +16,7 @@
 
   // The thermal camera's palette.
   const STOPS = [[0, "#0a0733"], [0.14, "#24107a"], [0.32, "#7d1b8f"], [0.52, "#dc3163"], [0.7, "#ff7a2b"], [0.87, "#ffd04a"], [1, "#fffce6"]].map(([p, c]) => [p, hex(c)]);
-  const thermalColor = (x) => { let i = 1; while (i < STOPS.length - 1 && x > STOPS[i][0]) i++; const [p, a] = STOPS[i - 1], [q, b] = STOPS[i]; return mix(a, b, clamp((x - p) / (q - p))); };
+  const thermalColor = (x) => { let i = 1; while (i < STOPS.length - 1 && x > STOPS[i][0]) { i++; } const [p, a] = STOPS[i - 1], [q, b] = STOPS[i]; return mix(a, b, clamp((x - p) / (q - p))); };
   const LUT = Array.from({ length: 256 }, (_, i) => thermalColor(i / 255));
 
   // Colours of the day: sky top, middle and horizon, lit snow, snow in shade, far ridge, trees.
@@ -82,7 +82,13 @@
       ["fill", dot(69, 28, 15.5), "#f7efe6"], ["fill", "M80 21Q98 21 93 39Q88 32 80 32Z", "#ffb03a"], ["fill", "M61 19Q71 13 82 20Q71 19 62 25Z", "#c9b8a4"], ...eye(74, 26, 3.6)],
   };
   const cache = new Map();
-  const keep = (key, make, most = 90) => { let v = cache.get(key); if (!v) { if (cache.size > most) cache.clear(); cache.set(key, v = make()); } return v; };
+  const keep = (key, make, most = 90) => {
+    if (cache.has(key)) return cache.get(key);
+    if (cache.size > most) cache.clear();
+    const v = make();
+    cache.set(key, v);
+    return v;
+  };
 
   function paintArt(c, layers) {
     c.lineCap = c.lineJoin = "round";
@@ -141,18 +147,18 @@
       c.lineTo(w + step, hz + 40); c.closePath(); c.fillStyle = rgb(color); c.fill();
       // Snow lies deeper on the higher peaks, with a ragged lower edge.
       const deep = (x) => Math.max(0, hz * (base - 0.42 * amp) - top(x)) * (0.62 + 0.3 * peak(x / hz * 9 * k + seed) + 0.12 * peak(x / hz * 23));
-      c.beginPath(); c.moveTo(0, top(0)); for (let x = 0; x <= w + step; x += 3) c.lineTo(x, top(x)); for (let x = w + step; x >= 0; x -= 3) c.lineTo(x, top(x) + deep(x)); c.closePath(); c.fillStyle = rgb(mix(L.snow, L.mid, 0.12), 0.9); c.fill();
+      c.beginPath(); c.moveTo(0, top(0)); for (let x = 0; x <= w + step; x += 3) { c.lineTo(x, top(x)); } for (let x = w + step; x >= 0; x -= 3) { c.lineTo(x, top(x) + deep(x)); } c.closePath(); c.fillStyle = rgb(mix(L.snow, L.mid, 0.12), 0.9); c.fill();
       // The side facing away from the light is in shade.
       c.fillStyle = rgb(mix(mix(L.shade, L.ridge, 0.35), L.snow, 0.2));
       for (let x = 0; x < w; x += 3) if (top(x + 3) > top(x)) { const d = deep(x); if (d > 1) c.fillRect(x, top(x), 3, d); }
     }
     // Snow.
     g = c.createLinearGradient(0, hz * 0.95, 0, h); g.addColorStop(0, rgb(mix(L.shade, L.low, 0.3))); g.addColorStop(0.3, rgb(mix(L.snow, L.shade, 0.35))); g.addColorStop(1, rgb(L.snow));
-    c.fillStyle = g; c.beginPath(); c.moveTo(0, h); for (let x = 0; x <= w + step; x += step) c.lineTo(x, hz + Math.sin(x / w * 5 + 1) * hz * 0.025); c.lineTo(w + step, h); c.fill();
+    c.fillStyle = g; c.beginPath(); c.moveTo(0, h); for (let x = 0; x <= w + step; x += step) { c.lineTo(x, hz + Math.sin(x / w * 5 + 1) * hz * 0.025); } c.lineTo(w + step, h); c.fill();
     for (let i = 0; i < 6; i++) {
       const y0 = lerp(hz * 1.1, h, (i + 0.4) / 6), a = lerp(8, 30, i / 6) * h / 560, f = 2.2 + noise(i) * 2.2, p = i * 2.3, y = (x) => y0 + Math.sin(x / w * f + p) * a + Math.sin(x / w * f * 2.7 + p) * a * 0.3;
       const v = c.createLinearGradient(0, y0 - a, 0, y0 + a * 3.4); v.addColorStop(0, rgb(L.shade, 0.5)); v.addColorStop(0.35, rgb(L.shade, 0.2)); v.addColorStop(1, rgb(L.shade, 0));
-      c.fillStyle = v; c.beginPath(); c.moveTo(0, h); for (let x = 0; x <= w + step; x += step) c.lineTo(x, y(x)); c.lineTo(w + step, h); c.fill();
+      c.fillStyle = v; c.beginPath(); c.moveTo(0, h); for (let x = 0; x <= w + step; x += step) { c.lineTo(x, y(x)); } c.lineTo(w + step, h); c.fill();
     }
     // Pines, and their long shadows.
     const slant = lerp(1.5, -1.5, day) * (1 - L.night * 0.6), pines = Math.round(w / 17);
@@ -247,7 +253,7 @@
     c.translate(hx, hy);
     c.fillStyle = rgb(body); c.fill(new root.Path2D("M-48 -18Q-52 -62 0 -66Q52 -62 48 -18Q40 12 0 14Q-40 12 -48 -18Z"));
     c.fillStyle = rgb(mix(under, [255, 255, 255], 0.25)); c.fill(new root.Path2D("M0 -40Q-22 -56 -40 -38Q-50 -12 -24 4Q-8 8 0 -4Q8 8 24 4Q50 -12 40 -38Q22 -56 0 -40Z"));
-    c.save(); c.globalCompositeOperation = "lighter"; for (const s of [-1, 1]) glow(c, s * 21, -20, 24 + 20 * hot, col, 0.35 + 0.5 * hot); c.restore();
+    c.save(); c.globalCompositeOperation = "lighter"; for (const s of [-1, 1]) { glow(c, s * 21, -20, 24 + 20 * hot, col, 0.35 + 0.5 * hot); } c.restore();
     for (const s of [-1, 1]) {
       c.save(); c.translate(s * 21, -20); c.scale(1, 1 - 0.92 * blink);
       c.fillStyle = "#1a1640"; c.beginPath(); c.arc(0, 0, 17.5, 0, TAU); c.fill();
@@ -314,7 +320,7 @@
       if (b.frozen > 0) { c.globalCompositeOperation = "source-over"; c.fillStyle = `rgba(0,0,0,${0.85 * b.frozen})`; c.save(); c.translate(x, y); c.scale(px / 100, px / 100); c.fill(new root.Path2D(BLOCK)); c.restore(); c.globalCompositeOperation = "lighter"; }
       else glow(c, x, y - px * 0.45, px * (0.7 + 0.5 * b.heat), white, 0.1 + 0.3 * b.heat);
       c.globalAlpha = Math.max(0.03, warm); place(c, m, x, y - hop, px, left); c.globalAlpha = 1;
-      if (!(b.frozen > 0)) glow(c, x + (left ? -4 : 4), y - hop - px * 0.42, px * 0.32, white, 0.35);
+      if (b.frozen <= 0) glow(c, x + (left ? -4 : 4), y - hop - px * 0.42, px * 0.32, white, 0.35);
     }
     const [ox, oy, os] = owlAt(w, h); c.save(); c.translate(ox, oy); c.scale(os / 100, os / 100); c.globalCompositeOperation = "source-over"; c.fillStyle = "rgb(112,112,112)"; c.fill(new root.Path2D("M-48 -18Q-52 -62 0 -66Q52 -62 48 -18Q46 -8 41 -2Q48 46 22 66Q0 76 -22 66Q-48 46 -41 -2Q-46 -8 -48 -18Z")); c.restore(); glow(c, ox, oy, os * 0.7, white, 0.22); for (const e of [-1, 1]) glow(c, ox + e * os * 0.21, oy - os * 0.2, os * 0.24, white, 0.8);
     const im = c.getImageData(0, 0, W, H), d = im.data;
@@ -324,11 +330,11 @@
   }
   function backdropHeat(w, h, hz, q) {
     const s = surface(w / q, h / q), c = s.getContext("2d"); c.scale(1 / q, 1 / q);
-    for (const [base, amp, k, seed, v] of [[0.72, 0.26, 1.1, 2.2, 14], [0.88, 0.2, 1.7, 5.9, 24]]) { c.fillStyle = `rgb(${v},${v},${v})`; c.beginPath(); c.moveTo(0, hz + 6); for (let x = 0; x <= w + 6; x += 6) c.lineTo(x, hz * base - (0.45 + ridge(x / w * 3, k, seed)) * hz * amp); c.lineTo(w + 6, hz + 6); c.fill(); }
-    for (let i = 0; i < 6; i++) { const y0 = lerp(hz * 1.1, h, (i + 0.4) / 6); c.strokeStyle = "rgba(255,255,255,.05)"; c.lineWidth = 9; c.beginPath(); for (let x = 0; x <= w; x += 8) c.lineTo(x, y0 + Math.sin(x / w * (2.2 + noise(i) * 2.2) + i * 2.3) * 16); c.stroke(); }
+    for (const [base, amp, k, seed, v] of [[0.72, 0.26, 1.1, 2.2, 14], [0.88, 0.2, 1.7, 5.9, 24]]) { c.fillStyle = `rgb(${v},${v},${v})`; c.beginPath(); c.moveTo(0, hz + 6); for (let x = 0; x <= w + 6; x += 6) { c.lineTo(x, hz * base - (0.45 + ridge(x / w * 3, k, seed)) * hz * amp); } c.lineTo(w + 6, hz + 6); c.fill(); }
+    for (let i = 0; i < 6; i++) { const y0 = lerp(hz * 1.1, h, (i + 0.4) / 6); c.strokeStyle = "rgba(255,255,255,.05)"; c.lineWidth = 9; c.beginPath(); for (let x = 0; x <= w; x += 8) { c.lineTo(x, y0 + Math.sin(x / w * (2.2 + noise(i) * 2.2) + i * 2.3) * 16); } c.stroke(); }
     return s;
   }
-  function place(c, img, x, y, px, left) { c.save(); c.translate(x, y); if (left) c.scale(-1, 1); c.drawImage(img, -px * 0.62, -px * 1.14, px * 1.24, px * 1.24); c.restore(); }
+  function place(c, img, x, y, px, left) { c.save(); c.translate(x, y); if (left) { c.scale(-1, 1); } c.drawImage(img, -px * 0.62, -px * 1.14, px * 1.24, px * 1.24); c.restore(); }
 
   /**
    * state: { hour, loot, out (shares of the crumbs), birds: { id: { crumbs, frozen, heat } }, trail: [{ from, to, heat, blocked, show }],

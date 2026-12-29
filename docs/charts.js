@@ -27,8 +27,9 @@
     if (o.shut) {
       // A bar under the strip for the hours when the gate is shut.
       c.fillStyle = "#ff8a7a"; c.font = `500 12px ${FONT}`; c.textAlign = "center";
-      for (let t = o.start; t < o.start + o.hours; t++) {
-        if (!o.shut(t)) continue;
+      let t = o.start;
+      while (t < o.start + o.hours) {
+        if (!o.shut(t)) { t++; continue; }
         let end = t; while (end < o.start + o.hours && o.shut(end)) end++;
         c.fillRect(X(t), top + H + 1, X(end) - X(t), 4); if (X(end) - X(t) > 58 && (t + end) / 2 > o.hour + 1) c.fillText("Gate shut", X((t + end) / 2), top + H - 4);
         t = end;
@@ -79,7 +80,7 @@
       c.font = `500 ${small ? 13 : 15}px ${FONT}`; c.fillStyle = "#ffd04a"; c.fillText(small ? `${Math.round(saved[i] * 100)}%` : `${Math.round(saved[i] * 100)}% saved`, x + (small ? 6 : 12), 44);
     });
     const line = Y(0.5); c.fillStyle = "rgba(255,255,255,.75)"; for (let x = 0; x < w; x += 10) c.fillRect(x, line, 5, 1.5);
-    const fraud = new Set(); let p = 0; for (const g of data.fraud) fraud.add(p += g);
+    const fraud = new Set(); let p = 0; for (const g of data.fraud) { p += g; fraud.add(p); }
     const late = []; let q = 0;
     for (let i = 0; i < data.dots.length; i += 2) {
       q += data.dots.charCodeAt(i) - 35; const lv = data.dots.charCodeAt(i + 1) - 35, x = X(q), y = Y((lv + ((i * 0.309) % 1)) / 57); // spread the dots across the step they were rounded to

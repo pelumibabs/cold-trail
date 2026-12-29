@@ -6,7 +6,7 @@
   const weights = () => root.COLD_TRAIL_WEIGHTS;
 
   const LOOT = 50000, START_HOUR = 9, HOURS = 48, BLOCK_AT = 0.5, WINDOW = 6, MATURE = 180;
-  const DAY = 24, WAITS = [1, 3, 6, 12], NAMES = ["Magpie", "Heron", "Wren", "Kite"], EXIT = "Exit", VAULT = "Loot";
+  const DAY = 24, FIRST_SHARE = 0.08, WAITS = [1, 3, 6, 12], NAMES = ["Magpie", "Heron", "Wren", "Kite"], EXIT = "Exit", VAULT = "Loot";
   const clamp = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
 
   function rng(seed) {
@@ -79,6 +79,11 @@
   }
 
   const NEVER = 999;
+  // Walk one tree to its leaf. A branch is [which number, limit, branch if at or below, branch if above].
+  const follow = (tree, x) => {
+    while (typeof tree === "object") tree = x[tree[0]] <= tree[1] ? tree[2] : tree[3];
+    return tree;
+  };
   class Thicket {
     constructor() { this.sent = {}; this.crowd = {}; this.reported = {}; }
     look({ hour, sender, payee, amount, usual, age_days, signals: s }) {
@@ -90,15 +95,13 @@
     }
     score(tx) {
       const x = this.look(tx), { start, trees } = root.COLD_TRAIL_TREES;
-      let vote = start;
-      for (let tree of trees) {
-        while (typeof tree === "object") tree = x[tree[0]] <= tree[1] ? tree[2] : tree[3];
-        vote += tree;
-      }
+      const vote = trees.reduce((sum, tree) => sum + follow(tree, x), start);
       const p = 1 / (1 + Math.exp(-Math.max(-30, Math.min(30, vote))));
       if (p < BLOCK_AT) {
-        (this.sent[tx.sender] = this.sent[tx.sender] || []).push([tx.hour, tx.payee, tx.amount / tx.usual]);
-        (this.crowd[tx.payee] = this.crowd[tx.payee] || new Set()).add(tx.sender);
+        this.sent[tx.sender] ||= [];
+        this.sent[tx.sender].push([tx.hour, tx.payee, tx.amount / tx.usual]);
+        this.crowd[tx.payee] ||= new Set();
+        this.crowd[tx.payee].add(tx.sender);
       }
       return p;
     }
@@ -210,7 +213,8 @@
       const full = birds.filter((n) => holds(n) > 0).sort((a, b) => holds(b) - holds(a)), free = birds.filter((n) => g.room(n) >= 200);
       const stash = !g.locked.has(VAULT) && holds(VAULT) > 0 && free.length && left > 5;
       const carry = g.gateOpen() && full.length && (!stash || holds(full[0]) > g.accounts[full[0]].limit * 0.4 || left <= 5), kind = carry ? "out" : "in";
-      if (!carry && !stash) { if (!full.length) break; g.wait(1); continue; }
+      if (!carry && !stash && !full.length) break;
+      if (!carry && !stash) { g.wait(1); continue; }
       const from = carry ? full[0] : VAULT, to = carry ? EXIT : free[turn++ % free.length], all = Math.min(holds(from), g.room(to));
       const { score } = g.send(from, to, Math.max(1, Math.min(all, Math.ceil(carry ? all * part.out : LOOT * part.in))));
       part[kind] = Math.min(1, part[kind] * (score > high ? 0.75 : score < low ? 1.25 : 1));
@@ -226,7 +230,7 @@
     return Math.round(best / 100) * 100;
   }
 
-  const api = { Game, Rulebook, Scorecard, Spike, Flock, Thicket, par, rng, LOOT, HOURS, START_HOUR, BLOCK_AT, WAITS, NAMES, EXIT, VAULT };
+  const api = { Game, follow, FIRST_SHARE, Rulebook, Scorecard, Spike, Flock, Thicket, par, rng, LOOT, HOURS, START_HOUR, BLOCK_AT, WAITS, NAMES, EXIT, VAULT };
   root.ColdTrail = api;
   if (typeof module !== "undefined") module.exports = api;
 })(globalThis);

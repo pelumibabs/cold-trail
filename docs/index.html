@@ -34,15 +34,15 @@
       <h1 id="name">Cold Trail</h1>
       <p>Sneak 50,000 stolen crumbs past the owl before it freezes you.</p>
     </header>
-    <nav aria-label="Page"><a href="#leaderboard">Leaderboard</a><a href="#compete">Compete</a><a data-repo="">GitHub</a></nav>
+    <nav aria-label="Page"><a href="#leaderboard">Leaderboard</a><a href="#compete">Compete</a><a href="https://github.com/pelumibabs/cold-trail">GitHub</a></nav>
     <div id="places"></div>
     <button type="button" class="sight" id="sight" aria-pressed="false">See what the owl sees</button>
   </div>
-  <canvas id="trace" role="img" aria-label=""></canvas>
+  <canvas id="trace">Suspicion over time</canvas>
 
   <div id="dare" hidden><p id="dareText"></p><button type="button" id="dareWatch">Watch how</button><button type="button" id="darePlay" class="go">Beat it</button></div>
   <button type="button" id="daily" aria-pressed="false"><b></b><span></span></button>
-  <div class="levels"><p>Or practise against</p><div role="group" aria-label="Choose the detector you play against" id="opponents"></div><button type="button" id="watch">Watch a heist</button></div>
+  <div class="levels"><p>Or practise against</p><fieldset aria-label="Choose the detector you play against" id="opponents"></fieldset><button type="button" id="watch">Watch a heist</button></div>
 
   <div class="desk">
     <div class="tally">
@@ -56,20 +56,20 @@
       <div class="amount">
         <label for="amount">Crumbs to send</label>
         <input id="amount" inputmode="numeric" autocomplete="off">
-        <input id="slide" type="range" min="0" max="100" value="20" aria-label="Share of the balance">
+        <input id="slide" type="range" min="0" max="100" value="8" aria-label="Share of the balance">
       </div>
-      <div class="shares" id="shares" role="group" aria-label="Quick amounts"></div>
+      <fieldset class="shares" id="shares" aria-label="Quick amounts"></fieldset>
       <button class="go" id="send">Send</button>
-      <div class="waits" role="group" aria-label="Wait and let the trail cool"><span>Or wait</span><b id="waits"></b></div>
+      <fieldset class="waits" aria-label="Wait and let the trail cool"><span>Or wait</span><b id="waits"></b></fieldset>
     </form>
     <div class="verdict" id="verdict" aria-live="polite"></div>
   </div>
 </section>
 
 <section id="ending" hidden aria-labelledby="result">
-  <canvas id="poster" width="1200" height="630" role="img" aria-label="Your trail, seen as heat"></canvas>
+  <canvas id="poster" width="1200" height="630">Your trail, seen as heat</canvas>
   <div>
-    <h2 id="result" tabindex="-1"></h2>
+    <h2 id="result" tabindex="-1">Game over</h2>
     <p id="versus"></p>
     <p id="lesson"></p>
     <div class="acts">
@@ -79,14 +79,14 @@
       <button type="button" id="fresh">New field</button>
     </div>
     <p id="tomorrow"></p>
-    <p class="fine" id="donateNote"><a id="donate">Donate this game</a> to the open dataset. It opens a GitHub issue with your moves filled in. The issue is public and shows your GitHub name. Only the moves go into the dataset, free for anyone to use (CC0).</p>
+    <p class="fine" id="donateNote"><a id="donate" href="https://github.com/pelumibabs/cold-trail/issues/new">Donate this game</a> to the open dataset. It opens a GitHub issue with your moves filled in. The issue is public and shows your GitHub name. Only the moves go into the dataset, free for anyone to use (CC0).</p>
   </div>
 </section>
 
 <section id="leaderboard" aria-labelledby="board-title">
   <h2 id="board-title">One month at the bank, through each detector's eyes</h2>
   <p>Every dot is a transfer, and higher is more suspicious. Above the line it gets blocked. <b class="caught">Yellow is fraud caught</b>, <b class="missed">red is fraud that got through</b>, and <b class="honest">blue is an honest customer</b>.</p>
-  <canvas id="month" role="img" aria-label=""></canvas>
+  <canvas id="month">One month of transfers</canvas>
   <div class="board" id="board"></div>
   <p class="fine">The chart shows one simulated month. Scores and percentages are averages over eight. A score is the share of money saved, minus 10 points for every 1% of honest transfers blocked. The game turns the order around: Thicket wins here, yet scripted thieves get far more past it than past Flock or Spike.</p>
 </section>
@@ -95,9 +95,9 @@
   <div>
     <h2 id="compete-title">Write an owl of your own</h2>
     <p>A detector is one Python file. It sees each transfer with seven signals and returns how suspicious it looks. The one to beat is Thicket, a hundred boosted trees. Flock, a small network of spiking neurons, is chasing it. Open a pull request, and once it's merged other people can play against yours here.</p>
-    <p><a class="btn go" data-repo="/blob/main/CONTRIBUTING.md">Enter a detector</a> <a class="btn" data-repo="/fork">Fork the repo</a></p>
+    <p><a class="btn go" href="https://github.com/pelumibabs/cold-trail/blob/main/CONTRIBUTING.md">Enter a detector</a> <a class="btn" href="https://github.com/pelumibabs/cold-trail/fork">Fork the repo</a></p>
   </div>
-<pre tabindex="0"><code>from coldtrail import Detector
+<pre><code>from coldtrail import Detector
 
 class NightWatch(Detector):
     """Distrusts big transfers after midnight."""

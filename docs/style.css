@@ -8,6 +8,7 @@
 * { box-sizing: border-box; min-width: 0; }
 body { margin: 0; background: #fff; color: var(--ink); font: 17px/1.5 "Familjen Grotesk", "Trebuchet MS", sans-serif; overflow-x: clip; }
 h1, h2, p { margin: 0; }
+fieldset { margin: 0; padding: 0; border: 0; }
 h2 { font-size: clamp(1.8rem, 3.6vw, 2.9rem); font-weight: 700; line-height: 1.05; letter-spacing: -.025em; text-wrap: balance; max-width: 18em; }
 a { color: inherit; text-underline-offset: 3px; }
 canvas { display: block; }
@@ -53,8 +54,7 @@ nav a { padding: 9px 12px 11px; color: #fff; font-weight: 600; text-decoration: 
 .tally .par span { font-weight: 500; font-size: .98rem; }
 .levels { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 16px var(--edge) 0; }
 .levels p { font-weight: 600; margin-right: 6px; }
-.levels div { display: flex; gap: 8px; } .levels div button { white-space: nowrap; }
-.levels div button { border-color: var(--line); gap: 8px; } .levels small { font-size: .9rem; font-weight: 500; color: var(--soft); }
+.levels fieldset { display: flex; gap: 8px; } .levels fieldset button { white-space: nowrap; border-color: var(--line); gap: 8px; } .levels small { font-size: .9rem; font-weight: 500; color: var(--soft); }
 .levels [aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: #fff; } .levels [aria-pressed=true] small { color: #d5d2f3; }
 #watch { margin-left: auto; }
 .desk { display: grid; grid-template-columns: minmax(190px, .8fr) minmax(0, 1.7fr) minmax(0, 1.35fr); gap: 20px 40px; padding: 20px var(--edge) 44px; align-items: start; }
@@ -100,7 +100,7 @@ nav a { padding: 9px 12px 11px; color: #fff; font-weight: 600; text-decoration: 
 #compete { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 32px 56px; padding: 64px var(--edge); align-items: center; }
 #compete > div { grid-area: 1 / 1; } #compete pre { grid-area: 1 / 2; }
 #compete p { margin-top: 16px; max-width: 60ch; }
-pre { overflow-x: auto; margin: 0; background: var(--ice); padding: 22px 24px; border-radius: 18px; font-size: 14.5px; line-height: 1.6; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; background: var(--ice); padding: 22px 24px; border-radius: 18px; font-size: 14.5px; line-height: 1.6; }
 code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
 #signals { grid-area: 2 / 1 / 3 / 3; display: grid; grid-template-columns: repeat(auto-fit, minmax(235px, 1fr)); gap: 16px 28px; margin: 0; }
 dt { font-weight: 700; } dd { margin: 0; color: var(--soft); line-height: 1.4; }
@@ -120,13 +120,12 @@ footer { padding: 22px var(--edge); border-top: 1px solid var(--line); font-size
   .place { width: 112px; margin-left: -56px; }
   .sight { left: 50%; bottom: auto; top: 61%; padding-inline: 6px; font-size: .88rem; width: 100px; line-height: 1.15; }
   #trace { height: 112px; }
-  .levels div { width: 100%; gap: 6px; } .levels div button { flex: 1 1 auto; padding-inline: 4px; font-size: .95rem; } .levels small { display: none; } #watch { margin: 0; }
+  .levels fieldset { width: 100%; gap: 6px; order: 2; } .levels fieldset button { flex: 1 1 auto; padding-inline: 4px; font-size: .95rem; } .levels small { display: none; } #watch { margin: 0; order: 1; }
   .levels p { flex: 1; }
-  #watch { order: 1; } .levels div { order: 2; }
   .desk { grid-template-columns: minmax(0, 1fr); gap: 16px; padding-top: 16px; }
-  .tally { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: end; gap: 4px 12px; } #clock { grid-area: 1 / 2; text-align: right; line-height: 1.3; } .par { grid-area: 2 / 1 / 3 / 3; } #gate { grid-area: 3 / 1 / 4 / 3; margin: 0; line-height: 1.3; } .par i { margin-top: 6px; }
-  .tally { grid-area: 1 / 1; } .verdict { grid-area: 2 / 1; } .move { grid-area: 3 / 1; }
-  .move { grid-template-columns: minmax(0, 1fr); } .route { grid-area: 1 / 1; } .move > .go { grid-area: 4 / 1; min-height: 56px; } .waits { grid-area: 5 / 1; }
+  .tally { grid-area: 1 / 1; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: end; gap: 4px 12px; } #clock { grid-area: 1 / 2; text-align: right; line-height: 1.3; } .par { grid-area: 2 / 1 / 3 / 3; } #gate { grid-area: 3 / 1 / 4 / 3; margin: 0; line-height: 1.3; } .par i { margin-top: 6px; }
+  .verdict { grid-area: 2 / 1; }
+  .move { grid-area: 3 / 1; grid-template-columns: minmax(0, 1fr); } .route { grid-area: 1 / 1; } .move > .go { grid-area: 4 / 1; min-height: 56px; } .waits { grid-area: 5 / 1; }
   .signals { gap: 4px; font-size: .76rem; }
   .waits button { padding-inline: 2px; }
   .waits b { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: 100%; }

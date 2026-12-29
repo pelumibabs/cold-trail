@@ -1,5 +1,5 @@
 // Redraws the pictures: docs/card.png (link previews) and docs/demo.gif (README).
-// Run: npm install --no-save @napi-rs/canvas && node tools/art.js    (the GIF also needs ffmpeg)
+// Run: npm install --no-save @napi-rs/canvas && node tools/art.js    (the GIF also needs ffmpeg; set FFMPEG if it is not in /usr/bin)
 
 const { createCanvas, GlobalFonts, Path2D } = require("@napi-rs/canvas");
 const { execFileSync } = require("child_process");
@@ -27,7 +27,7 @@ function state(g, o = {}) {
 
 function card() {
   const w = 1280, h = 640, c = createCanvas(w, h), x = c.getContext("2d"), g = new E.Game(7, new E.Spike());
-  for (const m of [["Loot", "Magpie", 9000], 3, ["Loot", "Heron", 6000], ["Loot", "Wren", 3000], 6, ["Magpie", "Exit", 3500], ["Heron", "Exit", 2800]]) Array.isArray(m) ? g.send(...m) : g.wait(m);
+  for (const m of [["Loot", "Magpie", 9000], 3, ["Loot", "Heron", 6000], ["Loot", "Wren", 3000], 6, ["Magpie", "Exit", 3500], ["Heron", "Exit", 2800]]) { if (Array.isArray(m)) g.send(...m); else g.wait(m); }
   S.draw(x, w, h, state(g, { shut: false, hour: 18.4, thermal: 1, slice: [0.56, 0.44], alarm: 0.9, look: [w * 0.5, h * 0.9] }), 5200 * 3 + 1000);
   x.fillStyle = "#fff"; x.font = '92px "Climate Crisis"'; x.fillText("Cold Trail", 44, 118);
   const line = "Get 50,000 stolen crumbs past the owl"; x.font = '600 27px "Familjen Grotesk"';
@@ -70,7 +70,7 @@ function demo() {
   hold(6); send("Loot", "Wren", 8500); send("Wren", "Exit", 3400); wait(6); sight(true); send("Loot", "Heron", 7000); hold(6); sight(false);
   wait(3); send("Heron", "Exit", 4500); send("Loot", "Magpie", 14000); hold(18, { heat: 1 });
   const out = path.join(DOCS, "demo.gif");
-  execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-framerate", String(fps), "-i", path.join(dir, "%04d.png"), "-vf", "scale=800:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=160:stats_mode=diff[p];[b][p]paletteuse=dither=none:diff_mode=rectangle", out]);
+  execFileSync(process.env.FFMPEG || "/usr/bin/ffmpeg", ["-y", "-loglevel", "error", "-framerate", String(fps), "-i", path.join(dir, "%04d.png"), "-vf", "scale=800:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=160:stats_mode=diff[p];[b][p]paletteuse=dither=none:diff_mode=rectangle", out]);
   console.log(`${frames} frames, ${(fs.statSync(out).size / 1e6).toFixed(1)} MB; scores ${g.trail.map((t) => t.score.toFixed(2)).join(" ")}`);
   fs.rmSync(dir, { recursive: true });
 }

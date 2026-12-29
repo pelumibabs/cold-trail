@@ -161,3 +161,16 @@ def test_the_recorded_heist_plays_out_as_shown():
     heist = json.loads(text.split("const HEIST = ")[1].split(";\n")[0])
     g = replay(heist["seed"], heist["moves"], load_all()[heist["detector"]]())
     assert g.cashed == heist["cashed"] and g.trail[-1]["blocked"]
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="needs Node.js")
+def test_the_suggested_first_move_never_freezes_the_stash():
+    script = """
+      const E = require(process.argv[1]), frozen = [];
+      for (const k of ["Rulebook", "Thicket", "Scorecard", "Spike", "Flock"]) for (let s = 0; s < 400; s++) for (const bird of E.NAMES) {
+        const g = new E.Game(s * 7919 + 1, new E[k]());
+        if (g.send("Loot", bird, Math.min(E.LOOT * E.FIRST_SHARE, g.room(bird))).blocked) frozen.push([k, s, bird]);
+      }
+      console.log(JSON.stringify(frozen));"""
+    out = subprocess.run(["node", "-e", script, str(ROOT / "docs/engine.js")], capture_output=True, text=True, check=True).stdout
+    assert json.loads(out) == []

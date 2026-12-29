@@ -208,14 +208,18 @@
     c.fillStyle = "#2a1636"; c.fill(new root.Path2D("M-46 6Q-44 -38 0 -40Q44 -38 46 6Q0 16 -46 6Z"));
     c.restore();
   }
-  function gate(c, x, y, px, L) {
+  function gate(c, x, y, px, L, shut) {
     c.save(); c.translate(x, y); c.scale(px / 100, px / 100);
     c.strokeStyle = "#7a3f22"; c.lineWidth = 9; c.lineCap = "round"; c.stroke(new root.Path2D("M-44 4V-74M44 4V-74M-56 -76H56"));
     c.strokeStyle = "#a75c31"; c.lineWidth = 3; c.stroke(new root.Path2D("M-46 2V-72M42 2V-72"));
     c.fillStyle = rgb(L.snow); c.fill(new root.Path2D("M-62 -78Q-30 -92 0 -88Q34 -92 62 -78Q0 -82 -62 -78Z"));
     c.strokeStyle = "#7a3f22"; c.lineWidth = 2; c.stroke(new root.Path2D("M0 -74V-60"));
     c.fillStyle = "#ffcf6a"; c.fill(new root.Path2D("M-9 -60H9L7 -40H-7Z")); c.fillStyle = "#7a3f22"; c.fill(new root.Path2D("M-11 -63H11V-58H-11ZM-8 -40H8V-37H-8Z"));
-    c.globalCompositeOperation = "lighter"; glow(c, 0, -50, 70, [255, 180, 80], 0.25 + 0.4 * L.night); c.restore();
+    if (shut) { // planks across the way, and the lantern is out
+      c.lineCap = "round"; for (const [d, col, wide] of [["M-42 -8L42 -46M-42 -46L42 -8M-46 -27H46", "#5e2f1a", 11], ["M-42 -10L42 -48M-42 -48L42 -10M-46 -29H46", "#b5683a", 6]]) { c.strokeStyle = col; c.lineWidth = wide; c.stroke(new root.Path2D(d)); }
+      c.fillStyle = "#4a3b52"; c.fill(new root.Path2D("M-9 -60H9L7 -40H-7Z"));
+    } else { c.globalCompositeOperation = "lighter"; glow(c, 0, -50, 70, [255, 180, 80], 0.25 + 0.4 * L.night); }
+    c.restore();
   }
   const BLOCK = "M-50 6L-56 -72L-30 -104L34 -108L58 -80L52 8L0 14Z";
   function ice(c, x, y, px, k) {
@@ -329,7 +333,7 @@
   /**
    * state: { hour, loot, out (shares of the crumbs), birds: { id: { crumbs, frozen, heat } }, trail: [{ from, to, heat, blocked, show }],
    *          run: { who, from, to, n, p, load, blocked }, aim: [from, to], owl: { alarm, look }, thermal: 0 to 1, slice: [top, bottom],
- *          iced (the stash is frozen), puff: { x, y, p }, passing (time is moving), still (no idle motion), dpr }
+ *          iced (the stash is frozen), shut (the gate is), puff: { x, y, p }, passing (time is moving), still (no idle motion), dpr }
    */
   function draw(c, w, h, s, t = 0) {
     const at = spots(w, h), L = light(s.hour), people = cast(s, at, w, h, t), dpr = s.dpr || 1;
@@ -351,7 +355,7 @@
         c.lineWidth = 2.5; c.strokeStyle = rgb(mix(mix(L.ridge, L.shade, 0.5), col, clamp(0.15 + hot * 2))); c.translate(-0.6, -1.2); c.stroke(toes); c.restore();
       });
       const [lx, ly] = at.Loot, ls = size(w, h, ly) * 1.12, [ex, ey] = at.Exit, es = size(w, h, ey) * 1.08;
-      const things = [[ly, () => { den(c, lx, ly, ls, L); crumbs(c, lx, ly + ls * 0.03, ls, s.loot, L); ice(c, lx, ly, ls * 1.25, s.iced || 0); }], [ey, () => { gate(c, ex, ey, es, L); crumbs(c, ex, ey + es * 0.1, es, s.out, L); }],
+      const things = [[ly, () => { den(c, lx, ly, ls, L); crumbs(c, lx, ly + ls * 0.03, ls, s.loot, L); ice(c, lx, ly, ls * 1.25, s.iced || 0); }], [ey, () => { gate(c, ex, ey, es, L, s.shut); crumbs(c, ex, ey + es * 0.1, es, s.out, L); }],
         ...people.map(([id, x, y, px, hop, left]) => [y, () => {
           const b = s.birds[id], dir = left ? -1 : 1;
           c.fillStyle = rgb(mix(L.shade, L.ridge, 0.4), 0.55); c.beginPath(); c.ellipse(x + px * 0.05, y - 1, px * (0.36 - hop * 0.004), px * 0.075, 0, 0, TAU); c.fill();

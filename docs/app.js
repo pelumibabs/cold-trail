@@ -20,13 +20,14 @@
   };
   const LEVELS = [
     { key: "rulebook", name: "Rulebook", hint: "Easy", make: () => new E.Rulebook() },
-    { key: "spike", name: "Spike", hint: "Medium", make: () => new E.Spike() },
-    { key: "scorecard", name: "Scorecard", hint: "Hard", make: () => new E.Scorecard() },
+    { key: "thicket", name: "Thicket", hint: "Easy", make: () => new E.Thicket() },
+    { key: "scorecard", name: "Scorecard", hint: "Medium", make: () => new E.Scorecard() },
+    { key: "spike", name: "Spike", hint: "Hard", make: () => new E.Spike() },
     { key: "flock", name: "Flock", hint: "Expert", make: () => new E.Flock() },
   ];
 
   // A recorded game for "Watch a heist". tests/test_game.py checks that it still plays out this way.
-  const HEIST = {"seed": 20261228, "detector": "spike", "moves": [["send", "Loot", "Kite", 10800], ["send", "Loot", "Kite", 6700], ["wait", 6], ["send", "Loot", "Heron", 6700], ["send", "Heron", "Exit", 2700], ["send", "Kite", "Exit", 7000], ["send", "Loot", "Heron", 5200], ["wait", 6], ["send", "Loot", "Heron", 3600], ["send", "Kite", "Exit", 2600], ["wait", 6], ["send", "Kite", "Exit", 7900], ["send", "Loot", "Magpie", 3600], ["send", "Heron", "Exit", 12800], ["send", "Loot", "Kite", 2300], ["send", "Magpie", "Exit", 2200], ["wait", 6], ["send", "Loot", "Wren", 2100], ["send", "Loot", "Heron", 9000]], "cashed": 35200};
+  const HEIST = {"seed": 7, "detector": "spike", "moves": [["send", "Loot", "Wren", 8500], ["send", "Loot", "Kite", 3500], ["send", "Wren", "Exit", 3400], ["wait", 6], ["send", "Loot", "Heron", 7000], ["send", "Wren", "Exit", 2000], ["send", "Kite", "Exit", 1400], ["send", "Loot", "Kite", 1400], ["send", "Wren", "Exit", 1200], ["send", "Heron", "Exit", 2800], ["wait", 6], ["send", "Loot", "Wren", 6600], ["send", "Heron", "Exit", 2500], ["send", "Loot", "Heron", 5300], ["send", "Wren", "Exit", 3400], ["send", "Kite", "Exit", 2100], ["send", "Kite", "Exit", 500], ["wait", 3], ["send", "Loot", "Magpie", 5000], ["send", "Loot", "Kite", 2600], ["wait", 3], ["send", "Wren", "Exit", 2000], ["send", "Heron", "Exit", 2800], ["send", "Heron", "Exit", 1600], ["send", "Loot", "Wren", 4400], ["wait", 6], ["send", "Wren", "Exit", 4500], ["send", "Magpie", "Exit", 5000]], "cashed": 30200};
 
   // Storage can be missing or refuse. The game works without it.
   const keep = {
@@ -38,7 +39,7 @@
   const levelOf = (key) => LEVELS.find((l) => l.key === key);
   function today() {
     const d = new Date(), n = Math.max(1, Math.round((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(2026, 11, 28)) / 864e5) + 1);
-    return { n, seed: d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(), level: levelOf(["spike", "scorecard", "flock", "rulebook"][(n - 1) % 4]) };
+    return { n, seed: d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(), level: levelOf(["spike", "scorecard", "flock", "thicket", "rulebook"][(n - 1) % 5]) };
   }
   const practice = () => (today().seed * 31 + 7) >>> 0;   // not today's field, so nobody rehearses the daily by accident
   const results = () => keep.get("daily") || {};     // { last, cashed, streak, longest }
@@ -95,7 +96,7 @@
       return [id, { crumbs: shown.balance[id] / E.LOOT, heat: warm, frozen: shown.locked.has(id) ? S.clamp((now - (fx.ice[id] ?? -1e9)) / 320) : 0 }];
     }));
     return {
-      hour: fx.hour, passing: fx.hour !== fx.hourTo, loot: shown.balance.Loot / E.LOOT, out: shown.cashed / E.LOOT, birds, trail: steps, run,
+      shut: !game.gateOpen(fx.hour), hour: fx.hour, passing: fx.hour !== fx.hourTo, loot: shown.balance.Loot / E.LOOT, out: shown.cashed / E.LOOT, birds, trail: steps, run,
       iced: shown.locked.has("Loot") ? S.clamp((now - (fx.ice.Loot ?? -1e9)) / 320) : 0,
       aim: !run && from && to && !game.over ? [from, to] : null,
       owl: { alarm: fx.alarm, look: fx.look }, thermal: fx.sight, puff: fx.puff && { x: fx.puff.x, y: fx.puff.y, p: (now - fx.puff.at) / 700 }, still: calm.matches, dpr: Math.min(2, devicePixelRatio || 1),
@@ -163,8 +164,8 @@
   function drawPlaces() {
     for (const [id, b] of Object.entries(places)) {
       const a = game.accounts[id], frozen = shown.locked.has(id);
-      say(b.small, !a ? `${num(shown.cashed)} out` : frozen ? "Frozen" : num(shown.balance[id]));
-      b.title = a ? `Usually sends ${num(a.usual)}. Account is ${num(a.age)} days old.` : "";
+      say(b.small, !a ? (game.gateOpen() || game.over ? `${num(shown.cashed)} out` : `Shut until ${C.clock(game.shuts + game.shutFor)}`) : frozen ? "Frozen" : id === "Loot" ? num(shown.balance[id]) : `${num(shown.balance[id])}${W > 640 ? " of " : "/"}${num(a.limit)}`);
+      b.title = a ? `Usually sends ${num(a.usual)}. Account is ${num(a.age)} days old.${id === "Loot" ? "" : ` It can hold ${num(a.limit)}.`}` : "";
       b.classList.toggle("from", id === from); b.classList.toggle("to", id === to);
       b.disabled = held() || frozen;
     }
@@ -175,13 +176,14 @@
     if (!w) return;
     c.width = Math.round(w * q); c.height = Math.round(h * q); x.setTransform(q, 0, 0, q, 0, 0);
     const done = run ? game.trail.slice(0, -1) : game.trail;
-    C.trace(x, w, h, { trail: done, hour: run ? run.hour : game.hour, start: E.START_HOUR, hours: E.HOURS, limit: E.BLOCK_AT, spike: game.detector.level ? { make: foe.make, tau: M[foe.key].tau } : null, empty: "Your trail shows up here" });
+    C.trace(x, w, h, { trail: done, hour: run ? run.hour : game.hour, start: E.START_HOUR, hours: E.HOURS, limit: E.BLOCK_AT, shut: (h) => !game.gateOpen(h), spike: game.detector.level ? { make: foe.make, tau: M[foe.key].tau } : null, empty: "Your trail shows up here" });
     c.setAttribute("aria-label", `Suspicion over time. ${done.length ? done.map((t) => `${title(t.sender)} to ${title(t.payee)}, ${Math.round(t.score * 100)}%${t.blocked ? ", frozen" : ""}`).join("; ") : "No transfers yet"}.`);
   }
 
   function drawClock() {
     const h = game.hour % 24, left = game.endHour - game.hour;
     say($("clock"), `Day ${Math.floor(game.hour / 24) + 1}, ${C.clock(h)}. ${left} hour${left === 1 ? "" : "s"} left.${h < 6 && left ? " Night transfers look odd." : ""}`);
+    say($("gate"), game.gateOpen() ? `The gate shuts at ${C.clock(game.shuts)} every day, for ${game.shutFor} hours.` : `The gate is shut until ${C.clock(game.shuts + game.shutFor)}. Load up while you wait.`);
     say($("cashed"), num(shown.cashed));
     $("bar").hidden = !par; $("bar").style.setProperty("--out", shown.cashed / E.LOOT); $("bar").style.setProperty("--par", par / E.LOOT);
     say($("par"), !par ? "" : shown.cashed >= par ? `Par ${num(par)}, beaten` : `Par ${num(par)}`);
@@ -208,11 +210,20 @@
     return parts.sort((a, b) => b[0] - a[0]).filter(([v]) => v > 0.12).slice(0, 2).map(([, text]) => text);
   }
 
+  // For the trees: how far the vote falls when a group of numbers is set back to something ordinary.
+  const CALM = [[[0, 16], [0, 1], SIGNALS.size[0]], [[1], [0], SIGNALS.drain[0]], [[2, 10, 11, 12, 13], [0, 0, 0, 0, 0], "it has sent a lot this week"], [[3], [0], SIGNALS.relay[0]],
+    [[4, 14, 15], [0.1, 0, 0], (x) => x[14] > 2 ? "it keeps paying the same account" : SIGNALS.stranger[0]], [[5, 17], [0, 900], SIGNALS.newborn[0]], [[6], [0], SIGNALS.night[0]], [[7], [10], "hardly anyone else pays that account"]];
+  function votes(x) {
+    const vote = (v) => globalThis.COLD_TRAIL_TREES.trees.reduce((sum, t) => { while (typeof t === "object") t = v[t[0]] <= t[1] ? t[2] : t[3]; return sum + t; }, 0), all = vote(x);
+    return CALM.map(([at, to, text]) => [all - vote(x.map((v, i) => at.includes(i) ? to[at.indexOf(i)] : v)), text]).filter(([d]) => d > 0.3).sort((a, b) => b[0] - a[0]).slice(0, 2).map(([, text]) => typeof text === "string" ? text : text(x));
+  }
+
   const TIPS = {
     rulebook: "It blocks big jumps, emptied accounts and quick bursts, and forgets everything else. Its owl has a short memory.",
     spike: "It remembers. Every transfer charges the sender, and some of the charge travels with the crumbs. Waiting lets it leak away. Watch the lines above.",
     scorecard: "It was trained on simulated fraud and judges each transfer alone. It dislikes bursts most, then emptied accounts.",
-    flock: "These neurons talk. A freeze jolts the next account too, and a payee that only one bird uses looks lonely. Give your routes some company.",
+    flock: "Almost all of a bird's charge travels with the crumbs, and it takes about a day to fade. A payee that only one bird uses looks lonely.",
+    thicket: "A hundred little flowcharts vote. It counts everything you sent today and this week. It was raised on scripted thieves, so do something they never did.",
   };
   function drawVerdict() {
     const v = $("verdict"), t = run ? null : last;
@@ -279,14 +290,14 @@
 
   function share(part) {
     const a = game.accounts[from];
-    if (a) $("amount").value = num(Math.max(1, Math.floor(a.balance * part)));
+    if (a) $("amount").value = num(Math.max(1, Math.min(to ? game.room(to) : Infinity, Math.floor(a.balance * part))));
   }
 
   function pick(id) {
     if (held()) return;
     const has = game.accounts[id]?.balance > 0;
     if (id === from) { from = to = null; }
-    else if (from) to = id;
+    else if (from) { to = id; if (typed() > game.room(to) && game.room(to) > 0) $("amount").value = num(game.room(to)); }
     else if (has) { from = id; to = null; share(0.2); }
     drawPlaces(); drawMove(); refresh();
     if (!from && !has) say($("route"), id === "Exit" ? "Pick a sender first. The exit only receives." : `${title(id)} has no crumbs to send yet.`);
@@ -297,8 +308,9 @@
   function act(sender, payee, amount) {
     const prior = game.detector.level ? game.detector.level(sender, game.hour) : 0;
     const crowd = game.detector.crowd && new Set(game.detector.crowd[payee]); crowd?.delete(sender);
+    const seen = game.detector.look?.(game.describe(sender, payee, amount));
     const t = game.send(sender, payee, amount);
-    t.why = reasons(t, prior, crowd ? M[foe.key].lonely * t.signals.stranger / (1 + crowd.size) : 0);
+    t.why = seen ? votes(seen) : reasons(t, prior, crowd ? M[foe.key].lonely * t.signals.stranger / (1 + crowd.size) : 0);
     return last = t;
   }
 

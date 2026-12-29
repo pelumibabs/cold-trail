@@ -18,6 +18,7 @@
 <link rel="preload" href="fonts/familjen-grotesk.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 <script defer src="weights.js"></script>
+<script defer src="trees.js"></script>
 <script defer src="engine.js"></script>
 <script defer src="leaderboard.js"></script>
 <script defer src="scene.js"></script>
@@ -48,6 +49,7 @@
       <p><output id="cashed">0</output><span>of 50,000 crumbs out</span></p>
       <p class="par"><i id="bar"></i><span id="par"></span></p>
       <p id="clock"></p>
+      <p id="gate"></p>
     </div>
     <form class="move" id="move">
       <p class="route" id="route" aria-live="polite"></p>
@@ -86,13 +88,13 @@
   <p>Every dot is a transfer, and higher is more suspicious. Above the line it gets blocked. <b class="caught">Yellow is fraud caught</b>, <b class="missed">red is fraud that got through</b>, and <b class="honest">blue is an honest customer</b>.</p>
   <canvas id="month" role="img" aria-label=""></canvas>
   <div class="board" id="board"></div>
-  <p class="fine">The chart shows one simulated month. Scores and percentages are averages over eight. A score is the share of money saved, minus 10 points for every 1% of honest transfers blocked.</p>
+  <p class="fine">The chart shows one simulated month. Scores and percentages are averages over eight. A score is the share of money saved, minus 10 points for every 1% of honest transfers blocked. The game turns the order around: Thicket wins here, yet scripted thieves get far more past it than past Flock or Spike.</p>
 </section>
 
 <section id="compete" aria-labelledby="compete-title">
   <div>
     <h2 id="compete-title">Write an owl of your own</h2>
-    <p>A detector is one Python file. It sees each transfer with seven signals and returns how suspicious it looks. The one to beat is Flock, a small network of spiking neurons. Open a pull request, and once it's merged other people can play against yours here.</p>
+    <p>A detector is one Python file. It sees each transfer with seven signals and returns how suspicious it looks. The one to beat is Thicket, a hundred boosted trees. Flock, a small network of spiking neurons, is chasing it. Open a pull request, and once it's merged other people can play against yours here.</p>
     <p><a class="btn go" data-repo="/blob/main/CONTRIBUTING.md">Enter a detector</a> <a class="btn" data-repo="/fork">Fork the repo</a></p>
   </div>
 <pre tabindex="0"><code>from coldtrail import Detector

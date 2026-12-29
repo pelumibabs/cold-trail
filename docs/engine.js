@@ -2,11 +2,11 @@
 // Mirrors coldtrail/ledger.py, game.py and detectors/. tests/test_parity.py keeps them in step.
 (function (root) {
 
-  if (typeof require !== "undefined" && !root.COLD_TRAIL_WEIGHTS) require("./weights.js");
+  if (typeof require !== "undefined" && !root.COLD_TRAIL_WEIGHTS) { require("./weights.js"); require("./trees.js"); }
   const weights = () => root.COLD_TRAIL_WEIGHTS;
 
   const LOOT = 50000, START_HOUR = 9, HOURS = 48, BLOCK_AT = 0.5, WINDOW = 6, MATURE = 180;
-  const WAITS = [1, 3, 6, 12], NAMES = ["Magpie", "Heron", "Wren", "Kite"], EXIT = "Exit", VAULT = "Loot";
+  const DAY = 24, WAITS = [1, 3, 6, 12], NAMES = ["Magpie", "Heron", "Wren", "Kite"], EXIT = "Exit", VAULT = "Loot";
   const clamp = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
 
   function rng(seed) {
@@ -78,6 +78,34 @@
     }
   }
 
+  const NEVER = 999;
+  class Thicket {
+    constructor() { this.sent = {}; this.crowd = {}; this.reported = {}; }
+    look({ hour, sender, payee, amount, usual, age_days, signals: s }) {
+      const week = (this.sent[sender] || []).filter(([h]) => hour - h < 168), sum = (rows) => rows.reduce((t, x) => t + x[2], 0);
+      const since = (id) => id in this.reported ? Math.min(200, hour - this.reported[id]) : NEVER;
+      const crowd = this.crowd[payee] || new Set(), to = week.filter((x) => x[1] === payee), day = week.filter(([h]) => hour - h < 24);
+      return [s.size, s.drain, s.rush, s.relay, s.stranger, s.newborn, s.night, Math.min(crowd.size - (crowd.has(sender) ? 1 : 0), 10), since(payee), since(sender),
+        day.length, sum(day), sum(week.filter(([h]) => hour - h < 72)), week.length, to.length, sum(to), amount / usual, age_days];
+    }
+    score(tx) {
+      const x = this.look(tx), { start, trees } = root.COLD_TRAIL_TREES;
+      let vote = start;
+      for (let tree of trees) {
+        while (typeof tree === "object") tree = x[tree[0]] <= tree[1] ? tree[2] : tree[3];
+        vote += tree;
+      }
+      const p = 1 / (1 + Math.exp(-Math.max(-30, Math.min(30, vote))));
+      if (p < BLOCK_AT) {
+        (this.sent[tx.sender] = this.sent[tx.sender] || []).push([tx.hour, tx.payee, tx.amount / tx.usual]);
+        (this.crowd[tx.payee] = this.crowd[tx.payee] || new Set()).add(tx.sender);
+      }
+      return p;
+    }
+  }
+
+  const clock = (h) => { h %= DAY; return h === 0 ? "midnight" : h === 12 ? "noon" : `${h % 12} ${h < 12 ? "am" : "pm"}`; };
+
   class Game {
     constructor(seed, detector) {
       this.seed = seed;
@@ -93,12 +121,19 @@
       for (const name of NAMES) {
         const age = 15 + Math.floor(r() * 1200);
         const usual = 400 + 50 * Math.floor(r() * 45);
-        this.add(name, age, usual, 0);
+        this.add(name, age, usual, 0, 2000 + 500 * Math.floor(r() * 25));
       }
+      this.accounts[VAULT].usual = 600 + 100 * Math.floor(r() * 25);
+      this.shuts = Math.floor(r() * DAY);
+      this.shutFor = 6 + Math.floor(r() * 7);
     }
-    add(id, age, usual, balance) {
-      this.accounts[id] = { id, age, usual, balance, payees: {}, outs: [], ins: [] };
+    // limit is the most a bird can hold.
+    add(id, age, usual, balance, limit = LOOT) {
+      this.accounts[id] = { id, age, usual, balance, limit, payees: {}, outs: [], ins: [] };
     }
+    room(id) { const a = this.accounts[id]; return a ? a.limit - a.balance : Infinity; }
+    // The gate shuts at the same time every day, for the same number of hours.
+    gateOpen(hour = this.hour) { return (hour - this.shuts + DAY) % DAY >= this.shutFor; }
     get endHour() { return START_HOUR + HOURS; }
     get over() {
       const movable = Object.values(this.accounts).some((a) => a.balance > 0 && !this.locked.has(a.id));
@@ -130,6 +165,8 @@
       if (this.locked.has(sender) || this.locked.has(payee)) return "That account is frozen.";
       if (!Number.isInteger(amount) || amount <= 0 || amount > this.accounts[sender].balance)
         return "Send a whole amount, up to the balance.";
+      if (payee === EXIT && !this.gateOpen()) return `The gate is shut until ${clock(this.shuts + this.shutFor)}.`;
+      if (amount > this.room(payee)) return this.room(payee) ? `${payee} only has room for ${this.room(payee).toLocaleString("en-US")} more.` : `${payee} can't carry any more.`;
       return "";
     }
     wait(hours) {
@@ -169,29 +206,27 @@
     const g = new Game(seed, detector), part = { in: start, out: start * 2.2 };
     let turn = 0;
     while (!g.over) {
-      const birds = NAMES.filter((n) => !g.locked.has(n)), left = g.endHour - g.hour;
-      const full = birds.filter((n) => g.accounts[n].balance > 0).sort((a, b) => g.accounts[b].balance - g.accounts[a].balance);
-      const stash = !g.locked.has(VAULT) && g.accounts[VAULT].balance > 0 && birds.length && left > 5;
-      if (!full.length && !stash) break;
-      const carry = full.length && (!stash || g.accounts[full[0]].balance > 4000 || left <= 5), kind = carry ? "out" : "in";
-      const from = carry ? full[0] : VAULT, all = g.accounts[from].balance;
-      const { score } = g.send(from, carry ? EXIT : birds[turn++ % birds.length], Math.max(1, Math.min(all, Math.ceil(carry ? all * part.out : LOOT * part.in))));
+      const birds = NAMES.filter((n) => !g.locked.has(n)), left = g.endHour - g.hour, holds = (n) => g.accounts[n].balance;
+      const full = birds.filter((n) => holds(n) > 0).sort((a, b) => holds(b) - holds(a)), free = birds.filter((n) => g.room(n) >= 200);
+      const stash = !g.locked.has(VAULT) && holds(VAULT) > 0 && free.length && left > 5;
+      const carry = g.gateOpen() && full.length && (!stash || holds(full[0]) > g.accounts[full[0]].limit * 0.4 || left <= 5), kind = carry ? "out" : "in";
+      if (!carry && !stash) { if (!full.length) break; g.wait(1); continue; }
+      const from = carry ? full[0] : VAULT, to = carry ? EXIT : free[turn++ % free.length], all = Math.min(holds(from), g.room(to));
+      const { score } = g.send(from, to, Math.max(1, Math.min(all, Math.ceil(carry ? all * part.out : LOOT * part.in))));
       part[kind] = Math.min(1, part[kind] * (score > high ? 0.75 : score < low ? 1.25 : 1));
       if (rest && !g.over && g.endHour - g.hour > 6 && score > low) g.wait(score > high ? rest : 1);
     }
     return g.cashed;
   }
 
-  // Par for a field: the middle result of a dozen such thieves, some timid and some reckless, who got away with something.
+  // Par for a field: the best haul of 48 such thieves, from timid to reckless.
   function par(seed, make) {
-    const got = [];
-    for (const start of [0.05, 0.1, 0.18]) for (const [low, high] of [[0.15, 0.3], [0.3, 0.42]]) for (const rest of [0, 1, 3, 6]) got.push(thief(seed, make(), start, low, high, rest));
-    got.sort((a, b) => a - b);
-    return Math.round(got[Math.floor(got.length * PAR_AT)] / 100) * 100;
+    let best = 0;
+    for (const start of [0.05, 0.1, 0.18, 0.3]) for (const [low, high] of [[0.15, 0.3], [0.3, 0.42], [0.4, 0.47]]) for (const rest of [0, 1, 3, 6]) best = Math.max(best, thief(seed, make(), start, low, high, rest));
+    return Math.round(best / 100) * 100;
   }
-  const PAR_AT = 0.75;
 
-  const api = { Game, Rulebook, Scorecard, Spike, Flock, par, rng, LOOT, HOURS, START_HOUR, BLOCK_AT, WAITS, NAMES, EXIT, VAULT };
+  const api = { Game, Rulebook, Scorecard, Spike, Flock, Thicket, par, rng, LOOT, HOURS, START_HOUR, BLOCK_AT, WAITS, NAMES, EXIT, VAULT };
   root.ColdTrail = api;
   if (typeof module !== "undefined") module.exports = api;
 })(globalThis);

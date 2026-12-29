@@ -83,7 +83,7 @@ def _legit(rng: random.Random, ledger: Ledger, events: list) -> None:
             events.append((rng.uniform(0, DAYS * 24), "legit", None, f"C{rng.randrange(CUSTOMERS)}", (f"X{m}", 80 * rng.lognormvariate(0, 0.7))))
 
 
-def _campaign(rng: random.Random, ledger: Ledger, tactic: str, start: float, n: int, events: list) -> Campaign:
+def _campaign(rng: random.Random, ledger: Ledger, tactic: str, start: float, events: list) -> Campaign:
     c = Campaign(tactic)
     victim = ledger.accounts[f"C{rng.randrange(CUSTOMERS)}"]
     usual = victim.usual
@@ -104,20 +104,23 @@ def _campaign(rng: random.Random, ledger: Ledger, tactic: str, start: float, n: 
             amount = usual * rng.uniform(0.8, 2)
             step(t + j * rng.uniform(2.5, 4), victim.id, rng.choice(outside), amount, amount)
     elif tactic == "relay":
-        hops = [ledger.add(Account(f"H{n}_{j}", rng.uniform(20, 900), usual * rng.uniform(1, 4), usual)) for j in range(2)]
+        # The helpers are stolen accounts too: real customers with a real past.
+        hops = rng.sample([a for a in ledger.accounts.values() if a is not victim], 2)
         for j in range(3):
             amount = usual * rng.uniform(3, 7)
-            h = t + j * 20
+            h = t + j * 20 + rng.uniform(-5, 5)
             step(h, victim.id, hops[0].id, amount, 0)
+            amount *= rng.uniform(0.8, 1)  # everyone on the way keeps a little
             step(h + rng.uniform(1, 3), hops[0].id, hops[1].id, amount, 0)
+            amount *= rng.uniform(0.8, 1)
             step(h + rng.uniform(4, 6), hops[1].id, outside[j], amount, amount)
     else:
         day = start
         for j in range(3):  # tiny, friendly payments first
-            step(day + 10 + j * 5, victim.id, outside[0], usual * rng.uniform(0.2, 0.6), 0)
+            step(day + 8 + j * 5 + rng.uniform(0, 4), victim.id, outside[0], usual * rng.uniform(0.2, 0.6), 0)
         for j in range(8):
             amount = usual * rng.uniform(1.5, 3.2)
-            step(day + 24 * (1 + j // 2) + 10 + (j % 2) * 7 + rng.random(), victim.id, outside[0], amount, amount)
+            step(day + 24 * (1 + j // 2) + 8 + (j % 2) * 7 + rng.uniform(0, 6), victim.id, outside[0], amount, amount)
     return c
 
 
@@ -137,9 +140,9 @@ def run(detector: Detector, seed: int) -> Result:
     ledger, events, result = Ledger(), [], Result()
     _legit(rng, ledger, events)
     for week, tactic in enumerate(TACTICS):
-        for i in range(CAMPAIGNS_PER_WEEK):
+        for _ in range(CAMPAIGNS_PER_WEEK):
             start = (week * 7 + rng.randrange(2)) * 24
-            result.campaigns.append(_campaign(rng, ledger, tactic, start, week * CAMPAIGNS_PER_WEEK + i, events))
+            result.campaigns.append(_campaign(rng, ledger, tactic, start, events))
 
     events = _scramble(rng, ledger, events)
     events.sort(key=lambda e: e[0])

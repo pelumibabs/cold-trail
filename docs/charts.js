@@ -24,6 +24,18 @@
     c.strokeStyle = "#ffffff"; c.globalAlpha = 0.65; c.setLineDash([5, 5]); c.lineWidth = 1; c.beginPath(); c.moveTo(left, Y(o.limit)); c.lineTo(w - right, Y(o.limit)); c.stroke(); c.setLineDash([]); c.globalAlpha = 1;
     c.textAlign = "right"; c.fillStyle = "#fff"; c.fillText("Freezes at 50%", w - right, Y(o.limit) - 6);
 
+    if (o.shut) {
+      // A bar under the strip for the hours when the gate is shut.
+      c.fillStyle = "#ff8a7a"; c.font = `500 12px ${FONT}`; c.textAlign = "center";
+      for (let t = o.start; t < o.start + o.hours; t++) {
+        if (!o.shut(t)) continue;
+        let end = t; while (end < o.start + o.hours && o.shut(end)) end++;
+        c.fillRect(X(t), top + H + 1, X(end) - X(t), 4); if (X(end) - X(t) > 58 && (t + end) / 2 > o.hour + 1) c.fillText("Gate shut", X((t + end) / 2), top + H - 4);
+        t = end;
+      }
+      c.font = `500 13px ${FONT}`;
+    }
+
     if (o.spike) {
       // Replay the trail through a fresh set of neurons and draw each charge until it changes.
       const d = o.spike.make(), now = {}, line = (id, until) => {

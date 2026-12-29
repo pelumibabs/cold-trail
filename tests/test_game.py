@@ -11,7 +11,7 @@ from coldtrail.detector import load_all
 from coldtrail.game import EXIT, LOOT, NAMES, VAULT, Game, IllegalMove, replay
 
 ROOT = Path(__file__).resolve().parents[1]
-BUILT_IN = {"rulebook": "Rulebook", "scorecard": "Scorecard", "spike": "Spike", "flock": "Flock"}
+BUILT_IN = {"rulebook": "Rulebook", "scorecard": "Scorecard", "spike": "Spike", "flock": "Flock", "thicket": "Thicket"}
 
 
 def random_game(seed, key, rng):
@@ -24,9 +24,13 @@ def random_game(seed, key, rng):
             free = [a for a in g.ledger.accounts.values() if a.balance > 0 and a.id not in g.locked]
             a = rng.choice(free)
             to = rng.choice([n for n in (*NAMES, VAULT, EXIT) if n != a.id])
-            if to in g.locked or (a.id == VAULT and to == EXIT):
+            if to in g.locked or (to == EXIT and (a.id == VAULT or not g.gate_open)):
                 continue
             m = ["send", a.id, to, max(1, int(a.balance * rng.uniform(0.02, 0.6)))]
+            if to != EXIT:
+                m[3] = min(m[3], g.limit[to] - g.ledger.accounts[to].balance)
+                if m[3] < 1:
+                    continue
             g.send(*m[1:])
         moves.append(m)
     return {"seed": seed, "detector": key, "moves": moves, "cashed": g.cashed}, g
@@ -69,8 +73,10 @@ def test_illegal_transfers_change_nothing(move):
 
 
 def test_a_blocked_account_is_frozen_with_its_money():
-    g = Game(1, load_all()["rulebook"]())
-    assert g.send("Loot", "Wren", LOOT)["blocked"]
+    d = load_all()["rulebook"]()
+    d.score = lambda tx: 0.9
+    g = Game(1, d)
+    assert g.send("Loot", "Wren", 500)["blocked"]
     assert g.over and g.cashed == 0 and g.ledger.accounts["Loot"].balance == LOOT
 
 
@@ -79,6 +85,40 @@ def test_the_clock_ends_the_game():
     for _ in range(4):
         g.wait(12)
     assert g.over and g.hour == g.end_hour
+
+
+def test_birds_have_limits_and_the_gate_has_hours():
+    g = Game(1, load_all()["rulebook"]())
+    small = min(NAMES, key=g.limit.get)
+    with pytest.raises(IllegalMove, match="carry"):
+        g.send("Loot", small, g.limit[small] + 1)
+    fields = [Game(s, load_all()["rulebook"]()) for s in range(300)]
+    assert len({(*g.limit.values(), g.shuts, g.shut_for) for g in fields}) == 300
+    for g in fields[:20]:
+        g.send("Loot", "Wren", 100)
+        while g.gate_open and not g.over:
+            g.wait(1)
+        if not g.over:
+            with pytest.raises(IllegalMove, match="gate"):
+                g.send("Wren", "Exit", 1)
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="needs Node.js")
+def test_one_plan_does_not_win_every_day():
+    """Before birds had limits and the gate had hours, one memorised plan beat par on nearly every field."""
+    script = """
+      const E = require(process.argv[1]), h = JSON.parse(process.argv[2]);
+      let won = 0;
+      for (let seed = 1000; seed < 1200; seed++) {
+        const g = new E.Game(seed, new E.Spike());
+        for (const [kind, ...a] of h.moves) { if (g.over) break; if (kind === "wait") g.wait(...a); else if (!g.problem(...a)) g.send(...a); }
+        won += g.cashed >= E.par(seed, () => new E.Spike());
+      }
+      console.log(won);"""
+    text = (ROOT / "docs/app.js").read_text(encoding="utf-8")
+    heist = text.split("const HEIST = ")[1].split(";\n")[0]
+    out = subprocess.run(["node", "-e", script, str(ROOT / "docs/engine.js"), heist], capture_output=True, text=True, check=True).stdout
+    assert int(out) < 60
 
 
 def test_donated_games_are_replayed(tmp_path):

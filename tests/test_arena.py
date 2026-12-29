@@ -151,3 +151,29 @@ def test_fraud_is_reported_only_after_money_is_missing():
     r = run(Listener(), 3)
     truth = {(tx["hour"], tx["sender"]): y for tx, y, _ in r.log}
     assert all(truth[k] == y and now - k[0] >= 23 for k, (now, y) in seen.items())
+
+
+def test_no_single_number_gives_the_fraud_away():
+    """Earlier versions leaked: one tactic paid on the exact hour, another had 14 decimals in `usual`.
+
+    Tries every one-line rule on a list of numbers that say nothing about fraud, or shouldn't say this much.
+    """
+    rows, fraud = [], []
+    for seed in range(3, 7):
+        first, last, came = {}, {}, {}
+        for tx, is_fraud, _ in run(Open(), seed).log:
+            hour, sender, payee, amount = tx["hour"], tx["sender"], tx["payee"], tx["amount"]
+            before, pair = last.get((sender, payee), -999), (sender, payee)
+            rows.append({
+                "exact hour": hour % 1 == 0, "exact gap": round(hour - before, 6) % 1 == 0 and before > -999,
+                "decimals in usual": len(repr(tx["usual"]).split(".")[1]) > 2, "decimals in amount": len(repr(amount).split(".")[1]) > 2,
+                "whole amount": amount % 1 == 0, "passed on to the cent": came.get(sender) == amount,
+                "balance is the usual": round(tx["balance"] - tx["usual"], 2) in (0, came.get(sender)),
+                "shows up late": hour - first.get(sender, hour) < 24 and hour > 200,
+            })
+            fraud.append(is_fraud)
+            first.setdefault(sender, hour)
+            last[pair], came[payee] = hour, amount
+    for name in rows[0]:
+        hits = [y for r, y in zip(rows, fraud) if r[name]]
+        assert sum(hits) <= 0.03 * sum(fraud), f"{name} points at {sum(hits)} of {sum(fraud)} fraudulent transfers"

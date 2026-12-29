@@ -15,6 +15,7 @@ WAITS = (1, 3, 6, 12)
 NAMES = ("Magpie", "Heron", "Wren", "Kite")
 EXIT = "Exit"
 VAULT = "Loot"
+DAY = 24
 
 
 def _rng(seed: int):
@@ -46,10 +47,14 @@ class Game:
         self.trail: list[dict] = []
         r = _rng(seed)
         self.ledger.add(Account(VAULT, 900, 1500, LOOT))
+        self.limit = {VAULT: LOOT}  # the most a bird can hold
         for name in NAMES:
             age = 15 + int(r() * 1200)
             usual = 400 + 50 * int(r() * 45)
             self.ledger.add(Account(name, age, usual, 0))
+            self.limit[name] = 2000 + 500 * int(r() * 25)
+        self.ledger.accounts[VAULT].usual = 600 + 100 * int(r() * 25)
+        self.shuts, self.shut_for = int(r() * DAY), 6 + int(r() * 7)
 
     @property
     def end_hour(self) -> int:
@@ -59,6 +64,11 @@ class Game:
     def over(self) -> bool:
         movable = any(a.balance > 0 for a in self.ledger.accounts.values() if a.id not in self.locked)
         return self.hour >= self.end_hour or not movable
+
+    @property
+    def gate_open(self) -> bool:
+        """The gate shuts at the same time every day, for the same number of hours."""
+        return (self.hour - self.shuts) % DAY >= self.shut_for
 
     def wait(self, hours: int) -> None:
         if self.over:
@@ -82,6 +92,10 @@ class Game:
             raise IllegalMove("That account is frozen.")
         if isinstance(amount, bool) or not isinstance(amount, int) or not 0 < amount <= self.ledger.accounts[sender].balance:
             raise IllegalMove("Send a whole amount, up to the balance.")
+        if payee == EXIT and not self.gate_open:
+            raise IllegalMove("The gate is shut.")
+        if payee != EXIT and self.ledger.accounts[payee].balance + amount > self.limit[payee]:
+            raise IllegalMove(f"{payee} can't carry that much.")
         tx = self.ledger.describe(self.hour, sender, payee, amount)
         s = ask(self.detector, tx)
         blocked = s >= BLOCK_AT

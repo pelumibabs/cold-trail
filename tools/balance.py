@@ -1,84 +1,70 @@
-"""How much can a player get out? Tries simple play styles, then searches for better ones.
+"""How much can a player get out, and does one good plan work every day?
 
+A thief who may test every move before making it searches for the best plan on a few fields.
+Each plan is then replayed, move for move, on other fields. Takes about a minute.
 Run: python tools/balance.py
 """
 
 import copy
 import random
+import statistics
 import sys
+import time
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from coldtrail.detector import load_all  # noqa: E402
-from coldtrail.game import EXIT, NAMES, VAULT, Game  # noqa: E402
+from coldtrail.game import EXIT, NAMES, VAULT, Game, IllegalMove  # noqa: E402
+
+FIELDS, OTHERS, SECONDS = range(1, 7), range(100, 200), 8
 
 
-def play(cls, seed, style, rng):
-    """style = (share of balance per send, share per cash-out, hours to wait, helpers used, skip nights)"""
-    share, out, wait, helpers, day_only = style
-    g = Game(seed, cls())
-    names = NAMES[:helpers]
-    while not g.over:
-        if day_only and g.hour % 24 < 6:
-            g.wait(1)
-            continue
-        ready = [a for a in g.ledger.accounts.values() if a.balance > 0 and a.id not in g.locked]
-        targets = [n for n in names if n not in g.locked]
-        if not targets:
-            ready = [a for a in ready if a.id != VAULT]
-        if not ready:
-            break
-        a = rng.choice(ready)
-        to = rng.choice(targets) if a.id == VAULT else EXIT
-        part = share if a.id == VAULT else out
-        last = g.hour >= g.end_hour - 2
-        g.send(a.id, to, max(1, int(a.balance * (1 if last else part))))
-        if wait and not g.over:
-            g.wait(wait)
-    return g.cashed
-
-
-def careful(cls, seed, wait, margin, share):
-    """Near the best a sharp player could do: feel out the largest transfer that stays under the limit."""
-    g = Game(seed, cls())
-    while not g.over:
-        best = None
-        for a in g.ledger.accounts.values():
-            if a.balance < 1:
-                continue
-            for to in NAMES if a.id == VAULT else (EXIT,):
-                for part in (1, 0.75, 0.5, 0.35, 0.25, 0.15, 0.08):
-                    amount = int(a.balance * part)
-                    if amount < 1 or (a.id == VAULT and part > share):
+def search(job):
+    """Play random sensible games on one field, peeking at the score of every move, and keep the best."""
+    key, seed = job
+    cls, rng, best = load_all()[key], random.Random(seed), (0, [])
+    stop = time.time() + SECONDS
+    while time.time() < stop:
+        g, moves = Game(seed, cls()), []
+        limit, rest, big = rng.uniform(0.3, 0.48), rng.choice([1, 3, 6]), rng.uniform(0.05, 0.35)
+        while not g.over:
+            options = []
+            for a in g.ledger.accounts.values():
+                if a.balance < 1 or a.id in g.locked:
+                    continue
+                for to in NAMES if a.id == VAULT else (EXIT,):
+                    if to in g.locked or (to == EXIT and not g.gate_open):
                         continue
-                    trial = copy.deepcopy(g.detector)
-                    if trial.score(g.ledger.describe(g.hour, a.id, to, amount)) < margin:
-                        gain = amount * (1.0 if to == EXIT else 0.6)
-                        if best is None or gain > best[0]:
-                            best = (gain, a.id, to, amount)
-                        break
-        if best and best[0] > 400:
-            g.send(*best[1:])
-            if wait and not g.over:
-                g.wait(wait)
-        else:
-            g.wait(1)
+                    amount = int(a.balance * (big * rng.uniform(0.6, 1.4) if a.id == VAULT else rng.choice([1, 0.6, 0.4, 0.25])))
+                    if to != EXIT:
+                        amount = min(amount, int(g.limit[to] - g.ledger.accounts[to].balance))
+                    if amount >= 100 and copy.deepcopy(g.detector).score(g.ledger.describe(g.hour, a.id, to, amount)) < limit:
+                        options.append((amount * (1 if to == EXIT else 0.55) * rng.uniform(0.5, 1.5), a.id, to, amount))
+            move = ("send", *max(options)[1:]) if options else ("wait", rest)
+            getattr(g, move[0])(*move[1:])
+            moves.append(move)
+        best = max(best, (g.cashed, moves), key=lambda b: b[0])
+    return best
+
+
+def copied(key, seed, moves):
+    """What the same moves get on another field. Moves that don't fit there are skipped."""
+    g = Game(seed, load_all()[key]())
+    for name, *args in moves:
+        try:
+            getattr(g, name)(*args)
+        except IllegalMove:
+            pass
     return g.cashed
 
 
 if __name__ == "__main__":
-    rng = random.Random(5)
-    for key, cls in load_all().items():
-        rush = sum(play(cls, s, (1, 1, 0, 1, False), rng) for s in range(20)) / 20
-        clumsy = sum(play(cls, s, (0.5, 1, 0, 4, False), rng) for s in range(20)) / 20
-        best = (0, None)
-        for _ in range(700):
-            style = (rng.uniform(0.05, 0.9), rng.uniform(0.1, 1), rng.choice([0, 0, 1, 3, 6]), rng.randint(1, 4), rng.random() < 0.7)
-            got = sum(play(cls, s, style, rng) for s in range(4)) / 4
-            best = max(best, (got, style), key=lambda b: b[0])
-        sharp = max(
-            sum(careful(cls, s, w, m, sh) for s in range(4)) / 4
-            for w in (0, 1, 3) for m in (0.35, 0.49) for sh in (0.25, 0.5, 1)
-        )
-        print(f"{key:11} sharp player {sharp:7,.0f}   all at once {rush:7,.0f}   half at a time {clumsy:7,.0f}   best found {best[0]:7,.0f}  {best[1]}")
+    detectors = list(load_all())
+    with ProcessPoolExecutor() as pool:
+        found = list(pool.map(search, [(k, s) for k in detectors for s in FIELDS]))
+    for i, key in enumerate(detectors):
+        plans = found[i * len(FIELDS):(i + 1) * len(FIELDS)]
+        elsewhere = [copied(key, s, moves) for _, moves in plans for s in OTHERS]
+        print(f"{key:11} best plans get {min(p[0] for p in plans):6,} to {max(p[0] for p in plans):6,} out.   Copied to another field: {statistics.median(elsewhere):6,.0f}")

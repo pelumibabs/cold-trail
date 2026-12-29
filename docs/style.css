@@ -43,6 +43,19 @@ nav a { padding: 9px 12px 11px; color: #fff; font-weight: 600; text-decoration: 
 .sight[aria-pressed=true] { background: var(--sun); color: var(--ink); }
 #trace { width: 100%; height: 124px; background: var(--ink); }
 
+/* The welcome */
+html:has(#welcome[open]) { overflow: hidden; scrollbar-gutter: stable; }
+#welcome { width: min(540px, 100vw - 24px); max-height: calc(100dvh - 24px); overflow: auto; overscroll-behavior: contain; margin: auto; padding: 0; border: 0; border-radius: 24px; background: #fff; color: var(--ink); }
+#welcome::backdrop { background: rgb(23 19 63 / .72); }
+#welcome form { padding: 28px 32px 32px; }
+#welcome h2 { font-size: 2.3rem; outline: none; }
+#welcome h2 + p { margin-top: 6px; font-size: 1.1rem; } #welcome ol { margin: 14px 0 0; padding: 0 0 0 1.5em; } #welcome li + li { margin-top: 10px; } #welcome li::marker { font-weight: 700; }
+.agree { display: flex; align-items: center; gap: 12px; min-height: 52px; margin-top: 20px; padding: 8px 16px; border-radius: 14px; background: var(--ice); font-weight: 600; cursor: pointer; }
+.agree input { flex: none; width: 24px; height: 24px; margin: 0; accent-color: var(--ink); cursor: pointer; }
+.agree:has([aria-invalid=true]) { background: #ffc6b8; }
+#agreeFirst { font-weight: 600; } #agreeFirst:not(:empty) { margin-top: 8px; }
+#welcome .go { width: 100%; min-height: 60px; margin-top: 14px; border-radius: 18px; font-size: 1.3rem; font-weight: 700; }
+
 /* The controls */
 #dare { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 14px var(--edge); background: var(--sun); }
 #dare p { flex: 1 1 260px; font-size: 1.25rem; font-weight: 700; line-height: 1.25; }
@@ -92,6 +105,10 @@ nav a { padding: 9px 12px 11px; color: #fff; font-weight: 600; text-decoration: 
 #players ol { margin: 8px 0 0; padding-left: 1.4em; max-width: 340px; } #players li::marker { font-weight: 700; } #players li { padding: 2px 0; } #players li span { overflow-wrap: anywhere; } #players li b { float: right; }
 .fine { margin-top: 16px; font-size: .94rem; line-height: 1.45; max-width: 74ch; }
 
+/* The terms page */
+.terms { max-width: 720px; margin: 0 auto; padding: 40px 16px 64px; } .terms h1 { font: 700 2.6rem/1.05 "Familjen Grotesk", sans-serif; letter-spacing: -.025em; }
+.terms h2 { margin-top: 32px; font-size: 1.35rem; letter-spacing: 0; } .terms p { margin-top: 10px; } .terms .btn { margin-top: 36px; }
+
 /* A month at the bank */
 #leaderboard { background: var(--ink); color: #fff; padding: 64px var(--edge) 56px; }
 #leaderboard > p { margin-top: 12px; max-width: 74ch; color: #d5d2f3; }
@@ -125,6 +142,7 @@ footer { padding: 22px var(--edge); border-top: 1px solid var(--line); font-size
   .stage { height: 550px; }
   header { top: 62px; max-width: 62vw; } h1 { font-size: 2.4rem; } header p { font-size: .92rem; margin-top: 8px; padding: 4px 10px 6px; }
   nav { left: 12px; right: auto; top: 10px; } nav a { padding: 9px 9px 11px; font-size: .95rem; }
+  #welcome form { padding: 22px 20px 20px; } #welcome h2 { font-size: 2rem; }
   .place { width: 112px; margin-left: -56px; }
   .sight { left: 50%; bottom: auto; top: 61%; padding-inline: 6px; font-size: .88rem; width: 100px; line-height: 1.15; }
   #trace { height: 112px; }

@@ -638,6 +638,29 @@
   // The month data is only fetched when the reader gets near it.
   new IntersectionObserver((hits, o) => { if (hits.some((x) => x.isIntersecting)) { o.disconnect(); document.head.append(el("script", { src: "months.js", onload: drawMonth })); } }, { rootMargin: "900px" }).observe($("month"));
 
+  /* ---------- the welcome: how to play, and the terms ---------- */
+
+  // The date on terms.html. A new date there and here asks everyone to agree again.
+  const TERMS = "2026-12-29";
+  function welcome() {
+    const box = $("welcome"), tick = $("agree"), before = keep.get("terms") === TERMS;
+    if (!box.showModal) return;   // a browser too old for dialogs still gets the game
+    let entered = false;
+    const nag = (text) => { say($("agreeFirst"), text); tick.setAttribute("aria-invalid", !!text); };
+    tick.checked = before;
+    tick.onchange = () => nag("");
+    box.addEventListener("cancel", (e) => e.preventDefault());
+    box.addEventListener("close", () => { if (!entered) box.showModal(); });   // some browsers let a second Escape through
+    $("enter").onsubmit = (e) => {
+      e.preventDefault();
+      if (!tick.checked) { nag("Tick the box to agree, then play."); tick.focus(); return; }
+      keep.set("terms", TERMS);
+      entered = true; box.close();
+    };
+    box.showModal();
+    (before ? $("enter").querySelector("button") : $("welcomeTitle")).focus();
+  }
+
   /* ---------- start, or pick up where the player left off ---------- */
 
   // Picks up a stored game. Returns false if there is none, it is over, or it no longer fits the rules.
@@ -672,6 +695,7 @@
     if (sent && !friend) say($("route"), "That link is cut off or from older rules, so here is a field of your own.");
   }
   open();
+  welcome();
   addEventListener("hashchange", () => { if (location.hash.startsWith("#heist=") && !busy) { watching = 0; run = null; open(); scrollTo(0, 0); } });
   new ResizeObserver(() => { resize(); drawMonth(); }).observe(stage);
   new IntersectionObserver((hits) => { seen = hits[hits.length - 1].isIntersecting; if (seen) refresh(); }).observe(stage);

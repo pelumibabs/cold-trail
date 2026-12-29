@@ -1,5 +1,6 @@
 import json
 import random
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -189,3 +190,10 @@ def test_the_browser_replays_a_posted_game_and_refuses_a_made_up_one():
     game, _ = random_game(9, "spike", random.Random(2))
     out = subprocess.run(["node", "-e", script, str(ROOT / "docs/engine.js"), json.dumps(game)], capture_output=True, text=True, check=True).stdout
     assert json.loads(out) == [game["cashed"], *["refused"] * 14, False]
+
+
+def test_the_terms_people_agree_to_carry_the_date_the_game_remembers():
+    """Change the terms without the date in app.js and returning players would never be asked again."""
+    asked = re.search(r'const TERMS = "([\d-]+)"', (ROOT / "docs/app.js").read_text(encoding="utf-8"))[1]
+    assert f'<time datetime="{asked}">' in (ROOT / "docs/terms.html").read_text(encoding="utf-8")
+    assert 'href="terms.html"' in (ROOT / "docs/index.html").read_text(encoding="utf-8")

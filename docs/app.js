@@ -240,12 +240,16 @@
     return why && n > 0 ? why : `${title(from)} sends to ${title(to)}`;
   }
 
+  // Right after a transfer that made the owl look up, resting beats sending again.
+  const nextRest = () => last && !last.blocked && !game.over && game.moves.at(-1)?.[0] === "send" ? E.rest(last.score) : 0;
+
   function drawMove() {
     const a = from && game.accounts[from], n = typed(), why = from && to ? game.problem(from, to, n) : "", off = held();
     say($("route"), route(why, n));
     $("send").disabled = off || !from || !to || !!why;
     for (const c of [$("amount"), $("slide"), ...$("shares").children]) c.disabled = off || !a;
     for (const c of $("waits").children) c.disabled = off;
+    for (const [i, h] of E.WAITS.entries()) $("waits").children[i].classList.toggle("tip", !off && nextRest() === h);
     if (a && Number.isFinite(n)) $("slide").value = Math.min(100, Math.round(n / a.balance * 100));
   }
 
@@ -278,7 +282,7 @@
     const v = $("verdict"), t = run ? null : last;
     v.className = "verdict";
     if (!t && !run && !watching && !keep.get("played")) {
-      v.replaceChildren(el("strong", { textContent: "How to play" }), el("ol", {}, ...["Tap a bird, then Send. It carries crumbs from the stash.", "Tap that bird, then Way out, and Send again. Only crumbs that leave count.", `${foe.name} scores every transfer. At 50% the sender freezes, so send less or wait.`].map((s) => el("li", { textContent: s }))));
+      v.replaceChildren(el("strong", { textContent: "How to play" }), el("ol", {}, ...["Tap a bird, then Send. It carries crumbs from the stash.", "Tap that bird, then Way out, and Send again. Only crumbs that leave count.", `${foe.name} scores every transfer. At 50% the sender freezes, so wait after a close call.`].map((s) => el("li", { textContent: s }))));
       return;
     }
     if (!t) { v.replaceChildren(el("strong", { textContent: run ? "The owl is looking…" : `${foe.name} is watching` }), el("p", { textContent: run ? "" : foe.tip || TIPS[foe.key] })); return; }
@@ -287,7 +291,7 @@
     const frozen = t.sender === "Loot" ? "The stash froze over" : `${title(t.sender)} is frozen`, passed = d > 0.55 ? "That raised an eyebrow" : "Slipped through";
     v.replaceChildren(
       el("strong", { textContent: t.blocked ? frozen : passed }),
-      el("p", { textContent: `Suspicion ${Math.round(t.score * 100)}%.` + (text && ` ${t.blocked ? "Why" : "It noticed"}: ${text}.`) }),
+      el("p", { textContent: `Suspicion ${Math.round(t.score * 100)}%.` + (text && ` ${t.blocked ? "Why" : "It noticed"}: ${text}.`) + (nextRest() ? ` Wait ${nextRest()} hours now and the trail cools.` : "") }),
       el("div", { className: "signals" }, ...Object.entries(t.signals).map(([k, x]) => { const bar = el("i"); bar.style.setProperty("--v", Math.max(3, x * 100) + "%"); bar.style.setProperty("--c", S.rgb(S.heat(x))); return el("span", { title: SIGNALS[k][1] }, bar, k); })));
   }
 
@@ -421,8 +425,11 @@
     if (a) $("amount").value = num(Math.max(1, Math.min(to ? game.room(to) : Number.POSITIVE_INFINITY, Math.floor(a.balance * part))));
   }
 
-  // A first amount that no built-in owl freezes. tests/test_game.py checks it.
-  const suggest = () => share(from === "Loot" ? E.FIRST_SHARE : 0.35);
+  let own = false;   // has the player picked an amount of their own?
+  function suggest() {
+    own = false;
+    if (game.accounts[from]) $("amount").value = num(Math.max(1, Math.min(to ? game.room(to) : Number.POSITIVE_INFINITY, E.offer(game, from))));
+  }
 
   function pick(id) {
     if (held()) return;
@@ -464,7 +471,7 @@
     const { from: id, blocked } = run, at = S.spots(W, H);
     run = null; shown = snapshot();
     if (blocked) { fx.ice[id] = now; if (!calm.matches) fx.puff = { x: at[id][0], y: at[id][1], at: now }; }
-    if (from && !watching) share(Math.min(1, Number($("slide").value) / 100) || 0.35);
+    if (from && !watching) { if (own) share(Math.min(1, Number($("slide").value) / 100) || 0.35); else suggest(); }
     passTime(); draw();
     walked?.(); walked = null;
     if (game.over && !watching) setTimeout(finish, calm.matches ? 0 : 900);
@@ -563,10 +570,10 @@
     begin(practice(), level); save();
   }
   $("opponents").replaceChildren(...LEVELS.map((l) => { const b = el("button", { type: "button", onclick: () => practise(l) }, l.name, el("small", { textContent: l.hint })); b.dataset.key = l.key; return b; }));
-  $("shares").replaceChildren(...[[0.1, "10%"], [0.25, "25%"], [0.5, "Half"], [1, "All"]].map(([p, t]) => el("button", { type: "button", textContent: t, onclick: () => { share(p); drawMove(); } })));
+  $("shares").replaceChildren(...[[0.1, "10%"], [0.25, "25%"], [0.5, "Half"], [1, "All"]].map(([p, t]) => el("button", { type: "button", textContent: t, onclick: () => { own = true; share(p); drawMove(); } })));
   $("waits").replaceChildren(...E.WAITS.map((h) => el("button", { type: "button", textContent: h === 1 ? "1 hour" : `${h} hours`, onclick: () => wait(h) })));
-  $("slide").oninput = () => { share($("slide").value / 100); drawMove(); };
-  $("amount").oninput = drawMove;
+  $("slide").oninput = () => { own = true; share($("slide").value / 100); drawMove(); };
+  $("amount").oninput = () => { own = true; drawMove(); };
   $("amount").onchange = () => {
     const n = typed();
     if (Number.isFinite(n)) $("amount").value = num(n);
@@ -646,18 +653,26 @@
   function welcome() {
     const box = $("welcome"), tick = $("agree"), before = keep.get("terms") === TERMS;
     if (!box.showModal) return;   // a browser too old for dialogs still gets the game
-    let entered = false;
+    let entered = false, looking = false;
     const nag = (text) => { say($("agreeFirst"), text); tick.setAttribute("aria-invalid", !!text); };
     tick.checked = before;
     tick.onchange = () => nag("");
     box.addEventListener("cancel", (e) => e.preventDefault());
-    box.addEventListener("close", () => { if (!entered) box.showModal(); });   // some browsers let a second Escape through
+    box.addEventListener("close", () => { if (!entered && !looking) box.showModal(); });   // some browsers let a second Escape through
+    $("look").onclick = () => { looking = true; box.close(); $("leaderboard").scrollIntoView(); };
+    // Looking around needs no agreement. Playing does, so the first try at it brings the welcome back.
+    const guard = (e) => {
+      if (entered || box.open || !e.target.closest("#play button, #play form, #ending button, .entry button + button")) return;
+      e.preventDefault(); e.stopPropagation(); looking = false; box.showModal(); $("enter").querySelector("button").focus();
+    };
+    for (const kind of ["click", "submit"]) document.addEventListener(kind, guard, true);
     $("enter").onsubmit = (e) => {
       e.preventDefault();
       if (!tick.checked) { nag("Tick the box to agree, then play."); tick.focus(); return; }
       keep.set("terms", TERMS);
       entered = true; box.close();
     };
+    if (["#leaderboard", "#compete"].includes(location.hash)) { looking = true; return; }
     box.showModal();
     (before ? $("enter").querySelector("button") : $("welcomeTitle")).focus();
   }

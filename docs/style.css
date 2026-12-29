@@ -54,11 +54,12 @@ html:has(#welcome[open]) { overflow: hidden; scrollbar-gutter: stable; }
 .agree input { flex: none; width: 24px; height: 24px; margin: 0; accent-color: var(--ink); cursor: pointer; }
 .agree:has([aria-invalid=true]) { background: #ffc6b8; }
 #agreeFirst { font-weight: 600; } #agreeFirst:not(:empty) { margin-top: 8px; }
-.foot { position: sticky; bottom: 0; padding-bottom: 28px; background: #fff; }
+.foot { position: sticky; bottom: 0; padding-bottom: 14px; background: #fff; }
 #welcome .go { width: 100%; min-height: 60px; margin-top: 14px; border-radius: 18px; font-size: 1.3rem; font-weight: 700; }
+.look { width: 100%; min-height: 44px; margin-top: 6px; border: 0; background: none; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 
 @media (max-height: 560px) { /* a phone on its side */
-  #welcome form { padding-top: 14px; } .foot { padding-bottom: 12px; } .agree { min-height: 44px; margin-top: 10px; padding-block: 4px; } #welcome .go { min-height: 46px; margin-top: 8px; }
+  #welcome form { padding-top: 14px; } .foot { padding-bottom: 6px; } .agree { min-height: 44px; margin-top: 10px; padding-block: 4px; } #welcome .go { min-height: 46px; margin-top: 8px; } .look { margin-top: 0; }
 }
 
 /* The controls */
@@ -92,7 +93,7 @@ html:has(#welcome[open]) { overflow: hidden; scrollbar-gutter: stable; }
 .shares { grid-area: 3 / 1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .shares button, .waits button { padding: 4px 6px; border-width: 1.5px; border-color: var(--line); }
 .move > .go { grid-area: 2 / 2 / 4 / 3; align-self: stretch; padding-inline: 34px; font-size: 1.25rem; font-weight: 700; border-radius: 18px; }
-.waits { grid-area: 4 / 1 / 5 / 3; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; } .waits b { display: flex; gap: 6px; } .waits button { padding-inline: 12px; white-space: nowrap; }
+.waits { grid-area: 4 / 1 / 5 / 3; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; } .waits b { display: flex; gap: 6px; } .waits button { padding-inline: 12px; white-space: nowrap; } .waits .tip:not(:disabled) { border-color: var(--ink); background: var(--sun); }
 .verdict { padding: 16px 18px; border-radius: 18px; background: var(--ice); min-height: 196px; transition: background .4s; }
 .verdict.warm { background: #ffe3b0; } .verdict.hot { background: #ffc6b8; }
 .verdict strong { display: block; font-size: 1.25rem; line-height: 1.2; margin-bottom: 4px; }
@@ -147,7 +148,7 @@ footer { padding: 22px var(--edge); border-top: 1px solid var(--line); font-size
   .stage { height: 550px; }
   header { top: 62px; max-width: 62vw; } h1 { font-size: 2.4rem; } header p { font-size: .92rem; margin-top: 8px; padding: 4px 10px 6px; }
   nav { left: 12px; right: auto; top: 10px; } nav a { padding: 9px 9px 11px; font-size: .95rem; }
-  #welcome form { padding: 22px 20px 0; } .foot { padding-bottom: 20px; } #welcome h2 { font-size: 2rem; }
+  #welcome form { padding: 22px 20px 0; } .foot { padding-bottom: 10px; } #welcome h2 { font-size: 2rem; }
   .place { width: 112px; margin-left: -56px; }
   .sight { left: 50%; bottom: auto; top: 61%; padding-inline: 6px; font-size: .88rem; width: 100px; line-height: 1.15; }
   #trace { height: 112px; }

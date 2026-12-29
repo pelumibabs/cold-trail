@@ -68,6 +68,19 @@ test("the welcome stays until the terms are agreed to", () => {
   assert.ok(!open({ kept: { terms: "2020-01-01" } }).$("#agree").checked);
 });
 
+test("the leaderboard can be read without agreeing, but playing asks first", () => {
+  const page = open(), up = () => page.$("#welcome").hasAttribute("open"), before = page.text("#route");
+  page.click("#look"); assert.ok(!up());
+  page.click(page.$(".entry button")); assert.ok(!up());   // See its month
+  page.click(bird("Heron")); assert.ok(up()); assert.equal(page.text("#route"), before);
+  page.click("#look"); page.submit("#move"); assert.ok(up());
+  page.click("#look"); page.click(page.$(".entry button + button")); assert.ok(up());   // Play it
+  page.click("#agree"); page.submit("#enter"); assert.ok(!up());
+  page.click(bird("Heron")); assert.ok(!up()); assert.notEqual(page.text("#route"), before);
+  const linked = open({ hash: "#leaderboard" }); assert.ok(!linked.$("#welcome").hasAttribute("open"));
+  linked.click("#watch"); assert.ok(linked.$("#welcome").hasAttribute("open")); assert.deepEqual(linked.errors, []);
+});
+
 test("a game can be played to the end, compared, and picked up again", async () => {
   const page = open();
   page.click(bird("Heron")); page.submit("#move"); await page.pass(2500);

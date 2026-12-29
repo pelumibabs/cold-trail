@@ -170,11 +170,39 @@ def test_the_suggested_first_move_never_freezes_the_stash():
       const E = require(process.argv[1]), frozen = [];
       for (const k of ["Rulebook", "Thicket", "Scorecard", "Spike", "Flock"]) for (let s = 0; s < 400; s++) for (const bird of E.NAMES) {
         const g = new E.Game(s * 7919 + 1, new E[k]());
-        if (g.send("Loot", bird, Math.min(E.LOOT * E.FIRST_SHARE, g.room(bird))).blocked) frozen.push([k, s, bird]);
+        if (g.send("Loot", bird, Math.min(E.offer(g, "Loot"), g.room(bird))).blocked) frozen.push([k, s, bird]);
       }
       console.log(JSON.stringify(frozen));"""
     out = subprocess.run(["node", "-e", script, str(ROOT / "docs/engine.js")], capture_output=True, text=True, check=True).stdout
     assert json.loads(out) == []
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="needs Node.js")
+def test_beginners_who_follow_the_coaching_usually_win_a_feather():
+    script = """
+      const E = require(process.argv[1]), won = {};
+      function play(seed, owl) {
+        const g = new E.Game(seed, new E[owl]());
+        for (let turn = 0; !g.over; turn++) {
+          const birds = E.NAMES.filter((n) => !g.locked.has(n)), holds = (n) => g.accounts[n].balance;
+          const full = birds.filter((n) => holds(n) > 0).sort((a, b) => holds(b) - holds(a)), free = birds.filter((n) => g.room(n) >= 200);
+          const stash = !g.locked.has("Loot") && holds("Loot") > 0 && free.length;
+          let t;
+          if (g.gateOpen() && full.length && (turn % 2 || !stash)) t = g.send(full[0], "Exit", E.offer(g, full[0]));
+          else if (stash) { const n = free[(turn >> 1) % free.length]; t = g.send("Loot", n, Math.min(g.room(n), E.offer(g, "Loot"))); }
+          const h = t ? E.rest(t.score) : 1;
+          if (h && !g.over) g.wait(h);
+        }
+        return g.cashed;
+      }
+      for (const owl of ["Rulebook", "Thicket", "Scorecard", "Spike", "Flock"]) {
+        won[owl] = 0;
+        for (let s = 0; s < 40; s++) won[owl] += play(s * 104729 + 5, owl) >= E.marks(E.par(s * 104729 + 5, () => new E[owl]()))[0];
+      }
+      console.log(JSON.stringify(won));"""
+    out = subprocess.run(["node", "-e", script, str(ROOT / "docs/engine.js")], capture_output=True, text=True, check=True).stdout
+    won = json.loads(out)
+    assert min(won.values()) >= 24 and sum(won.values()) >= 160, won
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="needs Node.js")

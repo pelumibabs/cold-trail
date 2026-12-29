@@ -6,7 +6,7 @@
   const weights = () => root.COLD_TRAIL_WEIGHTS;
 
   const LOOT = 50000, START_HOUR = 9, HOURS = 48, BLOCK_AT = 0.5, WINDOW = 6, MATURE = 180;
-  const DAY = 24, FIRST_SHARE = 0.08, WAITS = [1, 3, 6, 12], NAMES = ["Magpie", "Heron", "Wren", "Kite"], EXIT = "Exit", VAULT = "Loot";
+  const DAY = 24, WAITS = [1, 3, 6, 12], NAMES = ["Magpie", "Heron", "Wren", "Kite"], EXIT = "Exit", VAULT = "Loot";
   const clamp = (x) => Math.min(1, Math.max(0, x));
 
   function rng(seed) {
@@ -275,7 +275,18 @@
   // Three feathers to aim for on every field. The third is par, so a thief who sees only what a player sees has done it.
   const marks = (p) => [0.2, 0.6, 1].map((x) => Math.round(p * x / 100) * 100);
 
-  const api = { Game, replay, follow, marks, FIRST_SHARE, Rulebook, Scorecard, Spike, Flock, Thicket, thieves, hauls, par, rng, LOOT, HOURS, START_HOUR, BLOCK_AT, WAITS, NAMES, EXIT, VAULT };
+  // The page's coaching: what to send next, and how long to rest. Offers shrink when the owl looks up and grow when it doesn't.
+  // The first one is a sum that no built-in owl freezes. tests/test_game.py checks that beginners who follow this win a feather.
+  function offer(game, from) {
+    const holds = game.accounts[from].balance, stash = from === VAULT;
+    let bold = 1;
+    for (const t of game.trail) if ((t.sender === VAULT) === stash) bold = Math.min(3, Math.max(0.25, bold * (t.score > 0.3 ? 0.75 : t.score < 0.15 ? 1.25 : 1)));
+    if (stash) return Math.min(holds, Math.round(4000 * bold));
+    return holds > 500 ? Math.ceil(holds * Math.min(1, bold / 2)) : holds;
+  }
+  const rest = (score) => score > 0.4 ? 6 : score > 0.3 ? 3 : 0;
+
+  const api = { Game, replay, follow, marks, offer, rest, Rulebook, Scorecard, Spike, Flock, Thicket, thieves, hauls, par, rng, LOOT, HOURS, START_HOUR, BLOCK_AT, WAITS, NAMES, EXIT, VAULT };
   root.ColdTrail = api;
   if (typeof module !== "undefined") module.exports = api;
 })(globalThis);

@@ -79,6 +79,7 @@ nav a { padding: 9px 12px 11px; color: #fff; font-weight: 600; text-decoration: 
 .verdict.warm { background: #ffe3b0; } .verdict.hot { background: #ffc6b8; }
 .verdict strong { display: block; font-size: 1.25rem; line-height: 1.2; margin-bottom: 4px; }
 .verdict p { font-size: .98rem; line-height: 1.4; }
+.verdict ol { margin: 6px 0 0; padding-left: 1.3em; font-size: .98rem; line-height: 1.4; } .verdict li + li { margin-top: 5px; }
 .signals { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin-top: 12px; font-size: .8rem; line-height: 1.2; text-align: center; }
 .signals i { display: flex; align-items: end; height: 44px; margin-bottom: 4px; border-radius: 6px; background: #fff; overflow: hidden; } .signals i::before { content: ""; width: 100%; height: var(--v); background: var(--c); }
 
@@ -87,6 +88,8 @@ nav a { padding: 9px 12px 11px; color: #fff; font-weight: 600; text-decoration: 
 #poster { width: 100%; height: auto; border-radius: 18px; }
 #ending h2 { outline: none; } #versus { margin-top: 10px; font-size: 1.35rem; font-weight: 700; line-height: 1.25; } #tomorrow { margin-top: 16px; font-weight: 600; } #lesson { margin-top: 12px; font-size: 1.1rem; }
 .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+#players:not(:empty) { margin-top: 18px; padding-top: 16px; border-top: 2px solid rgb(23 19 63 / .2); } #players h3 { margin: 0; font-size: 1.05rem; }
+#players ol { margin: 8px 0 0; padding-left: 1.4em; max-width: 340px; } #players li::marker { font-weight: 700; } #players li { padding: 2px 0; } #players li span { overflow-wrap: anywhere; } #players li b { float: right; }
 .fine { margin-top: 16px; font-size: .94rem; line-height: 1.45; max-width: 74ch; }
 
 /* A month at the bank */
@@ -94,7 +97,7 @@ nav a { padding: 9px 12px 11px; color: #fff; font-weight: 600; text-decoration: 
 #leaderboard > p { margin-top: 12px; max-width: 74ch; color: #d5d2f3; }
 .caught { color: var(--sun); } .missed { color: #ff7480; } .honest { color: #9db8ff; }
 #month { width: 100%; height: clamp(300px, 46vh, 460px); margin-top: 26px; }
-.board { display: grid; grid-template-columns: repeat(auto-fit, minmax(236px, 1fr)); gap: 12px; margin-top: 22px; }
+.board { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 12px; margin-top: 22px; }
 .entry { display: flex; flex-direction: column; border: 2px solid #4a4391; border-radius: 18px; padding: 16px 18px; }
 .entry[aria-current=true] { background: #fff; border-color: #fff; color: var(--ink); }
 .entry h3 { margin: 0; font-size: 1.2rem; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; } .entry h3 b { font-size: 1.7rem; letter-spacing: -.03em; }

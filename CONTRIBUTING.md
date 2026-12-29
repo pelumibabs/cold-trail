@@ -24,13 +24,13 @@ A fresh detector is made for every month, so you can keep state in `self`. Add `
 
 ## Rules
 
-- Standard library only, so it can run in the browser.
-- No network, files, or reading the simulator's internals. A test checks the imports.
+- Standard library only, plus `coldtrail.ledger`, so it can run in the browser.
+- No network, files, or reading the simulator's internals. A test checks the code, and each month is scored in a separate process that doesn't hold the answers.
 - Don't train on the leaderboard seeds in `coldtrail/score.py`.
 - Honest results are welcome even when they don't top the table. An unusual idea with a low score is still worth playing against.
 
 # For maintainers
 
-Read a detector before merging it: it runs on your machine and in players' browsers. After merging, run `python -m coldtrail leaderboard` and commit the result. To add a donated game, save the issue text to a file and run `python -m coldtrail add-game file.md`.
+Read a detector before merging it: it runs on your machine and in players' browsers. After merging, run `python -m coldtrail leaderboard` and commit the result. To add a posted game to the dataset, save the issue text to a file and run `python -m coldtrail add-game file.md`.
 
 If you change a game rule, change `coldtrail/` and `docs/engine.js` together. The tests will tell you if they disagree.

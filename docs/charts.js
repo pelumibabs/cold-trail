@@ -8,9 +8,9 @@
   const hot = (score) => rgb(heat(score / 0.5));
 
   /**
-   * Suspicion over the 48 hours. Every transfer is a stem. For Spike it also draws the charge on each
+   * Suspicion over the 48 hours. Every transfer is a stem. For Spike and Flock it also draws the charge on each
    * account's neuron between transfers, so you can watch it leak and fire.
-   * o: { trail, hour, start, hours, limit, spike: { make, tau } or null }
+   * o: { trail, hour, start, hours, limit, spike: a function that makes a detector with charges, or null }
    */
   function trace(c, w, h, o) {
     const small = w < 640, left = small ? 12 : 26, right = small ? 12 : 26, top = 14, foot = 24, H = h - top - foot, W = w - left - right;
@@ -39,10 +39,10 @@
 
     if (o.spike) {
       // Replay the trail through a fresh set of neurons and draw each charge until it changes.
-      const d = o.spike.make(), now = {}, line = (id, until) => {
-        const [v, at] = now[id]; if (v < 0.01) return;
+      const d = o.spike(), now = {}, line = (id, until) => {
+        const [v, at] = now[id]; if (d.curve(v, 0) < 0.005) return;
         c.strokeStyle = BIRD[id]; c.lineWidth = 2; c.beginPath();
-        for (let t = at; ; t = Math.min(until, t + 0.5)) { c.lineTo(X(t), Y(v * Math.exp(-(t - at) / o.spike.tau) / 2)); if (t >= until) break; }
+        for (let t = at; ; t = Math.min(until, t + 0.5)) { c.lineTo(X(t), Y(d.curve(v, t - at))); if (t >= until) break; }
         c.stroke();
       };
       c.lineJoin = "round";
@@ -51,7 +51,7 @@
         for (const id of [t.sender, t.payee]) {
           if (!d.charge[id] || !BIRD[id] || d.charge[id] === before[id]) continue;
           if (now[id]) line(id, t.hour);
-          const rise = id === t.sender ? score : d.charge[id][0] / 2, from = now[id] ? now[id][0] * Math.exp(-(t.hour - now[id][1]) / o.spike.tau) / 2 : 0;
+          const rise = id === t.sender ? score : d.curve(d.charge[id][0], 0), from = now[id] ? d.curve(now[id][0], t.hour - now[id][1]) : 0;
           c.strokeStyle = BIRD[id]; c.lineWidth = 2; c.beginPath(); c.moveTo(X(t.hour), Y(from)); c.lineTo(X(t.hour), Y(t.blocked && id === t.sender ? 1 : rise)); c.stroke();
           now[id] = d.charge[id];
         }

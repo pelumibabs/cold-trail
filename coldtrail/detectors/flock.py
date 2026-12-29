@@ -9,8 +9,8 @@ class Flock(Detector):
 
     Like Spike, every account has a leaky neuron that transfers charge up. Three things are added:
     a payee that many people pay calms the sender's neuron, an account named in a fraud report
-    stays under suspicion for weeks, and a neuron that fires can jolt the payee. The leaking
-    memory is what helps. A version that never fires does just as well: see tools/neurons.py.
+    stays under suspicion for weeks, and a neuron that fires can jolt the payee. It fires only
+    when a transfer is blocked, so its spikes carry no news. Murmur's do.
     """
 
     name = "Flock"

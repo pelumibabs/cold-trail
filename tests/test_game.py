@@ -174,3 +174,16 @@ def test_the_suggested_first_move_never_freezes_the_stash():
       console.log(JSON.stringify(frozen));"""
     out = subprocess.run(["node", "-e", script, str(ROOT / "docs/engine.js")], capture_output=True, text=True, check=True).stdout
     assert json.loads(out) == []
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="needs Node.js")
+def test_the_browser_replays_a_posted_game_and_refuses_a_made_up_one():
+    """Games on the players' board come from strangers, so each one is played again before it counts."""
+    script = """
+      const E = require(process.argv[1]), good = JSON.parse(process.argv[2]);
+      const play = (moves) => { try { return E.replay(good.seed, new E.Spike(), moves).cashed; } catch { return "refused"; } };
+      console.log(JSON.stringify([play(good.moves), ...[[["constructor"]], [["wait", 2]], [["send", "Loot", "Exit", 5]], [["send", "Loot", "Wren", 1e9]],
+        [["send", "Loot", "Wren", "5"]], [["__proto__", 1]], ["wait"], [null], [["wait", 1, 1]]].map(play)]));"""
+    game, _ = random_game(9, "spike", random.Random(2))
+    out = subprocess.run(["node", "-e", script, str(ROOT / "docs/engine.js"), json.dumps(game)], capture_output=True, text=True, check=True).stdout
+    assert json.loads(out) == [game["cashed"], *["refused"] * 9]

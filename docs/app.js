@@ -53,12 +53,12 @@
   function unpack(hash) {
     const m = /^#heist=([0-9a-z]{1,7})\.([a-z]+)\.([0-9a-z]{1,4})\.([0-9A-Za-z-]{1,900})$/.exec(hash), level = m && levelOf(m[2]);
     if (!level) return null;
-    const seed = Number.parseInt(m[1], 36), cashed = Number.parseInt(m[3], 36), g = new E.Game(seed, level.make());
+    const seed = Number.parseInt(m[1], 36), cashed = Number.parseInt(m[3], 36);
     try {
-      for (const step of m[4].split("-")) {
+      const g = E.replay(seed, level.make(), m[4].split("-").map((step) => {
         const s = /^(?:w(1|3|6|12)|([LMHWK])([LMHWKE])([0-9a-z]{1,4}))$/.exec(step);
-        if (s[1]) g.wait(Number(s[1])); else g.send(LETTER[s[2]], LETTER[s[3]], Number.parseInt(s[4], 36));
-      }
+        return s[1] ? ["wait", Number(s[1])] : ["send", LETTER[s[2]], LETTER[s[3]], Number.parseInt(s[4], 36)];
+      }));
       if (g.cashed === cashed) return { seed, level, cashed, moves: g.moves };
     } catch { /* a cut-off or altered link */ }
     return null;
@@ -70,6 +70,7 @@
   let watching = 0;     // changes whenever a recorded game starts or stops
   let mode = "free";    // "daily", "friend" or "free"
   let friend = null;    // the game in a friend's link
+  let hauls = [];       // what each scripted thief gets out of this field
   let marks = [];       // crumbs needed for one, two and three feathers. The last one is par.
 
   const TITLES = { Loot: "The stash", Exit: "Way out" };
@@ -181,7 +182,7 @@
     if (!w) return;
     c.width = Math.round(w * q); c.height = Math.round(h * q); x.setTransform(q, 0, 0, q, 0, 0);
     const done = run ? game.trail.slice(0, -1) : game.trail;
-    C.trace(x, w, h, { trail: done, hour: run ? run.hour : game.hour, start: E.START_HOUR, hours: E.HOURS, limit: E.BLOCK_AT, shut: (h) => !game.gateOpen(h), spike: game.detector.level ? { make: foe.make, tau: M[foe.key].tau } : null, empty: "Your trail shows up here" });
+    C.trace(x, w, h, { trail: done, hour: run ? run.hour : game.hour, start: E.START_HOUR, hours: E.HOURS, limit: E.BLOCK_AT, shut: (h) => !game.gateOpen(h), spike: game.detector.level ? foe.make : null, empty: "Your trail shows up here" });
     say(c, `Suspicion over time. ${done.length ? done.map((t) => `${title(t.sender)} to ${title(t.payee)}, ${Math.round(t.score * 100)}%${t.blocked ? ", frozen" : ""}`).join("; ") : "No transfers yet"}.`);
   }
 
@@ -195,6 +196,7 @@
     document.documentElement.style.setProperty("--melt", Math.round(1979 + 58 * Math.min(1, warm))); // the name melts as the trail warms up
   }
 
+  const beaten = () => { const n = hauls.filter((h) => h < game.cashed).length; return n ? `You did better than ${n === hauls.length ? "all" : `${n} of the`} ${hauls.length} scripted thieves.` : `Every one of the ${hauls.length} scripted thieves did better.`; };
   const feathers = (sum) => marks.filter((m) => sum >= m).length;
   const COUNT = ["No feathers", "One feather", "Two feathers", "All three feathers"];
   const goals = [...$("goals").querySelectorAll(".goal")];
@@ -218,18 +220,19 @@
     if (a && Number.isFinite(n)) $("slide").value = Math.min(100, Math.round(n / a.balance * 100));
   }
 
+  const LONELY = "hardly anyone else pays that account", WARM = "the trail was still warm from earlier transfers";
   function reasons(t, prior, alone) {
     const s = t.signals, w = foe.key === "rulebook" ? { size: 1, rush: 1, drain: s.stranger === 1 ? 1 : .6, newborn: s.size >= .4 ? .5 : 0 } : M[foe.key]?.w || Object.fromEntries(Object.keys(s).map((k) => [k, 1]));
     const parts = Object.keys(w).map((k) => [w[k] * s[k], SIGNALS[k][0]]);
-    if (alone) parts.push([alone, "hardly anyone else pays that account"]);
-    if (prior) parts.push([prior, "the trail was still warm from earlier transfers"]);
+    if (alone) parts.push([alone, LONELY]);
+    if (prior) parts.push([prior, WARM]);
     parts.sort((a, b) => b[0] - a[0]);
     return parts.filter(([v]) => v > 0.12).slice(0, 2).map(([, text]) => text);
   }
 
   // For the trees: how far the vote falls when a group of numbers is set back to something ordinary.
   const CALM = [[[0, 16], [0, 1], SIGNALS.size[0]], [[1], [0], SIGNALS.drain[0]], [[2, 10, 11, 12, 13], [0, 0, 0, 0, 0], "it has sent a lot this week"], [[3], [0], SIGNALS.relay[0]],
-    [[4, 14, 15], [0.1, 0, 0], (x) => x[14] > 2 ? "it keeps paying the same account" : SIGNALS.stranger[0]], [[5, 17], [0, 900], SIGNALS.newborn[0]], [[6], [0], SIGNALS.night[0]], [[7], [10], "hardly anyone else pays that account"]];
+    [[4, 14, 15], [0.1, 0, 0], (x) => x[14] > 2 ? "it keeps paying the same account" : SIGNALS.stranger[0]], [[5, 17], [0, 900], SIGNALS.newborn[0]], [[6], [0], SIGNALS.night[0]], [[7], [10], LONELY]];
   function votes(x) {
     const vote = (v) => globalThis.COLD_TRAIL_TREES.trees.reduce((sum, tree) => sum + E.follow(tree, v), 0), all = vote(x);
     return CALM.map(([at, to, text]) => [all - vote(x.map((v, i) => at.includes(i) ? to[at.indexOf(i)] : v)), text]).filter(([d]) => d > 0.3).sort((a, b) => b[0] - a[0]).slice(0, 2).map(([, text]) => typeof text === "string" ? text : text(x));
@@ -245,6 +248,10 @@
   function drawVerdict() {
     const v = $("verdict"), t = run ? null : last;
     v.className = "verdict";
+    if (!t && !run && !watching && !keep.get("played")) {
+      v.replaceChildren(el("strong", { textContent: "How to play" }), el("ol", {}, ...["Tap a bird, then Send. It carries crumbs from the stash.", "Tap that bird, then Way out, and Send again. Only crumbs that leave count.", `${foe.name} scores every transfer. At 50% the sender freezes, so send less or wait.`].map((s) => el("li", { textContent: s }))));
+      return;
+    }
     if (!t) { v.replaceChildren(el("strong", { textContent: run ? "The owl is looking…" : `${foe.name} is watching` }), el("p", { textContent: run ? "" : foe.tip || TIPS[foe.key] })); return; }
     const d = danger(t.score), text = t.why.join(", and ");
     v.classList.toggle("hot", t.blocked); v.classList.toggle("warm", !t.blocked && d > .55);
@@ -268,16 +275,51 @@
     say($("result"), game.cashed ? `${num(game.cashed)} crumbs out, past ${foe.name}` : `${foe.name} kept every crumb`);
     const won = feathers(game.cashed), gap = friend ? game.cashed - friend.cashed : 0;
     say($("versus"), mode === "friend" ? (gap > 0 ? `You beat your friend by ${num(gap)}.` : gap < 0 ? `Your friend is still ahead by ${num(-gap)}.` : "A dead heat with your friend.")
-      : marks.length ? `${COUNT[won]}. ${won < 3 ? `The ${["first", "second", "third"][won]} was ${num(marks[won] - game.cashed)} away.` : "The owl is furious."}` : "");
+      : marks.length ? `${COUNT[won]}. ${beaten()} ${won < 3 ? `The ${["first", "second", "third"][won]} feather was ${num(marks[won] - game.cashed)} away.` : "The owl is furious."}` : "");
     const s = results(), now = new Date(), left = Math.ceil((new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1) - now) / 6e4);
     $("tomorrow").hidden = !daily;
     say($("tomorrow"), `Heist No. ${today().n} done. ${s.streak > 1 ? `${s.streak} days in a row. ` : ""}The next one opens in ${left >= 60 ? `${Math.floor(left / 60)} h ` : ""}${left % 60} min.`);
     $("lesson").style.whiteSpace = "";
     say($("lesson"), (worst ? `First frozen: ${title(worst.sender)}, sending ${num(worst.amount)}. Why: ${(worst.why || reasons(worst)).join(", and ")}.` : game.hour >= game.endHour ? "Nobody got frozen, but the clock ran out." : "Nobody got frozen. A clean trail.") + ` Your best against ${foe.name}: ${num(best)}.`);
-    const body = "Thanks for donating a game. Only the block below goes into the dataset, under CC0.\n\n```json\n" + JSON.stringify({ seed: game.seed, detector: foe.key, moves: game.moves, cashed: game.cashed }) + "\n```\n";
-    $("donate").href = `${REPO}/issues/new?labels=game&title=${encodeURIComponent("Game: " + num(game.cashed) + " past " + foe.name)}&body=${encodeURIComponent(body)}`;
+    const body = "Thanks for posting a game. It shows up beside other players on this field once this issue is open. Only the block below goes into the dataset, under CC0.\n\n```json\n" + JSON.stringify({ seed: game.seed, detector: foe.key, moves: game.moves, cashed: game.cashed }) + "\n```\n";
+    $("donate").href = `${REPO}/issues/new?title=${encodeURIComponent(`${daily ? `Heist No. ${today().n}` : "Game"}: ${num(game.cashed)} past ${foe.name}`)}&body=${encodeURIComponent(body)}`;
+    showPlayers().catch(console.error);
     say($("copy"), "Challenge a friend");
     drawPoster();
+  }
+
+  /* Everyone who posted a game on this field. A posted game is a GitHub issue with the moves in it, and
+     each one is played again here before it counts, so nobody can post a haul they didn't make. */
+  const REPLAYS = 60;
+  let asked = "";
+  function posted(issue) {
+    const text = typeof issue.body === "string" && issue.body.length < 20000 ? /```json\s([\s\S]*?)```/.exec(issue.body)?.[1] : null;
+    if (!text || issue.pull_request) return null;
+    try {
+      const g = JSON.parse(text);
+      if (g.seed !== game.seed || g.detector !== foe.key || !Array.isArray(g.moves) || g.moves.length > 200) return null;
+      return { who: String(issue.user.login), cashed: E.replay(g.seed, foe.make(), g.moves).cashed };
+    } catch { return null; }
+  }
+  async function showPlayers() {
+    const box = $("players"), field = `${foe.key} ${game.seed}`;
+    if (asked === field) return;
+    asked = field; box.replaceChildren();
+    if (!levelOf(foe.key)) return;
+    let issues;
+    try {
+      const answer = await fetch("https://api.github.com/repos/pelumibabs/cold-trail/issues?state=all&sort=created&per_page=100");
+      if (!answer.ok) return;
+      issues = await answer.json();
+    } catch { return; } // offline, or GitHub has had enough of us: the game doesn't need it
+    if (asked !== field || !Array.isArray(issues)) return;
+    const best = new Map();
+    for (const p of issues.filter((i) => typeof i.body === "string" && i.body.includes(`"seed":${game.seed},`)).slice(0, REPLAYS).map(posted)) if (p) best.set(p.who, Math.max(p.cashed, best.get(p.who) || 0));
+    const rows = [...best].map(([who, cashed]) => ({ who, cashed })).sort((a, b) => b.cashed - a.cashed);
+    const ahead = rows.filter((p) => p.cashed > game.cashed).length;
+    box.replaceChildren(
+      el("h3", { textContent: !rows.length ? "Nobody has posted a game on this field yet" : ahead ? `${ahead} of ${rows.length} who posted this field got more out` : "Nobody who posted this field got more out" }),
+      ...(rows.length ? [el("ol", {}, ...rows.slice(0, 5).map((p) => el("li", {}, el("span", { textContent: p.who }), el("b", { textContent: num(p.cashed) }))))] : []));
   }
 
   // A picture of the whole trail as heat, to save and share.
@@ -328,7 +370,9 @@
     if (!from && !has) say($("route"), id === "Exit" ? "Pick a sender first. The exit only receives." : `${title(id)} has no crumbs to send yet.`);
   }
 
-  function save() { if (!game.recorded && mode !== "friend") keep.set(mode === "daily" ? "today" : "game", { seed: game.seed, key: foe.key, moves: game.moves }); }
+  // A friend's link to today's field is today's one try too, so it is kept in the same place.
+  const counts = () => mode === "daily" || mode === "friend" && isToday(game.seed, foe) && !doneToday();
+  function save() { if (!game.recorded && (counts() || mode !== "friend")) keep.set(counts() ? "today" : "game", { seed: game.seed, key: foe.key, moves: game.moves }); }
 
   function act(sender, payee, amount) {
     const prior = game.detector.level ? game.detector.level(sender, game.hour) : 0;
@@ -344,6 +388,7 @@
   let walked = null;
   function send(sender, payee, amount) {
     const hour = game.hour, t = act(sender, payee, amount);
+    if (payee === "Exit" && !watching) keep.set("played", 1);
     save();
     if (t.blocked || !game.accounts[sender].balance) from = to = null;
     const n = game.trail.filter((x) => x.sender === sender && x.payee === payee).length;
@@ -374,7 +419,7 @@
   }
 
   function begin(seed, level = foe, how = "free") {
-    if (!marks.length || !game || game.seed !== seed || foe !== level) marks = LEVELS.includes(level) ? E.marks(E.par(seed, level.make)) : [];
+    if (!marks.length || !game || game.seed !== seed || foe !== level) { hauls = E.hauls(seed, level.make); marks = E.marks(Math.round(Math.max(...hauls) / 100) * 100); }
     mode = how; if (how !== "friend") friend = null;
     foe = level; from = "Loot"; to = null; last = null; run = null; walked = null;
     game = new E.Game(seed, foe.make()); shown = snapshot();
@@ -398,20 +443,23 @@
     watching = 0; draw();
     say($("route"), `${num(game.cashed)} out. Can you beat that?`);
   }
-  function stopWatching() { if (watching || game.recorded) { watching = 0; if (friend) begin(friend.seed, friend.level, "friend"); else resume(); } }
+  function stopWatching() { if (watching || game.recorded) { watching = 0; if (friend) playFriend(); else resume(); } }
 
   /* ---------- detectors that only exist in Python ---------- */
 
+  const fetchScript = (src) => new Promise((ok, no) => document.head.append(el("script", { src, onload: ok, onerror: () => no(new Error("offline")) })));
   let python;
   async function loadPython() {
-    if (!globalThis.loadPyodide) await new Promise((ok, no) => document.head.append(el("script", { src: PYODIDE + "pyodide.js", onload: ok, onerror: () => no(new Error("offline")) })));
+    if (!globalThis.loadPyodide) await fetchScript(PYODIDE + "pyodide.js");
     const py = await globalThis.loadPyodide({ indexURL: PYODIDE });
     py.FS.mkdirTree("/arena/coldtrail/detectors");
     py.FS.writeFile("/arena/coldtrail/__init__.py", "from .detector import Detector\n");
     py.FS.writeFile("/arena/coldtrail/detectors/__init__.py", "");
-    for (const [n, text] of Object.entries(BOARD.lib)) py.FS.writeFile("/arena/coldtrail/" + n, text);
-    for (const [n, text] of Object.entries(BOARD.sources)) py.FS.writeFile(`/arena/coldtrail/detectors/${n}.py`, text);
-    py.runPython("import sys, json\nsys.path.insert(0, '/arena')\nfrom coldtrail.detector import load_all, ask");
+    if (!globalThis.COLD_TRAIL_PYTHON) await fetchScript("python.js");
+    const { lib, sources } = globalThis.COLD_TRAIL_PYTHON;
+    for (const [n, text] of Object.entries(lib)) py.FS.writeFile("/arena/coldtrail/" + n, text);
+    for (const [n, text] of Object.entries(sources)) py.FS.writeFile(`/arena/coldtrail/detectors/${n}.py`, text);
+    py.runPython("import sys, json\nsys.path.insert(0, '/arena')\nfrom coldtrail.detector import load, ask");
     return py;
   }
 
@@ -423,8 +471,7 @@
       const py = await python;
       const make = () => {
         py.globals.set("key", row.key);
-        py.runPython("player = load_all()[key]()");
-        const ask = py.runPython("lambda tx: ask(player, json.loads(tx))");
+        const ask = py.runPython("(lambda player: lambda tx: ask(player, json.loads(tx)))(load(key)())");
         return { score: (tx) => { try { return ask(JSON.stringify(tx)); } catch { throw new Error(`${row.name} crashed on that transfer. Pick another detector.`); } } };
       };
       busy = false;
@@ -462,7 +509,7 @@
   };
   $("daily").onclick = () => { stopWatching(); if (doneToday()) say($("route"), `Today's heist is done. Come back tomorrow, or practise against any owl.`); else playToday(); };
   $("dareWatch").onclick = () => watchHeist(friend);
-  $("darePlay").onclick = () => { begin(friend.seed, friend.level, "friend"); $("play").scrollIntoView({ behavior: calm.matches ? "auto" : "smooth" }); };
+  $("darePlay").onclick = () => { watching = 0; playFriend(); $("play").scrollIntoView({ behavior: calm.matches ? "auto" : "smooth" }); };
   $("again").onclick = () => { begin(game.seed, foe, mode === "friend" ? "friend" : "free"); save(); $("play").scrollIntoView(); };
   $("fresh").onclick = () => { begin(Math.floor(Math.random() * 2 ** 32)); save(); $("play").scrollIntoView(); };
   $("copy").onclick = async () => {
@@ -501,7 +548,7 @@
   $("board").replaceChildren(...BOARD.rows.map((r) => {
     const level = LEVELS.find((l) => l.key === r.key), card = el("article", { className: "entry" },
       el("h3", {}, r.name, el("b", { textContent: r.score.toFixed(1) })),
-      el("p", { textContent: `${r.about} By @${r.author}. Saves ${Math.round(r.saved * 100)}% of the money and blocks ${(r.false_blocks * 100).toFixed(2)}% of honest transfers.` }),
+      el("p", { textContent: `${r.about} By @${r.author}. Saves ${Math.round(r.saved * 100)}% of the money and blocks ${(r.false_blocks * 100).toFixed(2)}% of honest transfers. When fraud is rare, ${Math.round(r.right_when_rare * 100)}% of its blocks are right.` }),
       el("div", {}, el("button", { type: "button", textContent: "See its month", onclick: () => lookAt(r) }),
         el("button", { type: "button", textContent: "Play it", onclick: () => playRow(r, level) })));
     card.dataset.key = r.key;
@@ -518,7 +565,7 @@
     try {
       begin(old.seed, level, how);
       for (const [kind, ...a] of old.moves) { if (kind === "send") act(...a); else game.wait(...a); }
-      if (game.over && how !== "daily") return false;
+      if (game.over && how === "free") return false;
       if (game.locked.has(from) || !game.accounts[from].balance) from = null;
       shown = snapshot(); fx.hour = fx.hourTo = game.hour; suggest(); draw();
       return true;
@@ -533,10 +580,14 @@
     const old = keep.get("game");
     if (!pickUp(old, levelOf(old?.key), "free")) begin(practice(), levelOf(old?.key) || levelOf("spike"));
   }
+  function playFriend() {
+    const old = isToday(friend.seed, friend.level) && !doneToday() && keep.get("today");
+    if (!old || old.seed !== friend.seed || old.key !== friend.level.key || !pickUp(old, friend.level, "friend")) begin(friend.seed, friend.level, "friend");
+  }
   function open() {
     const sent = location.hash.startsWith("#heist=");
     friend = sent ? unpack(location.hash) : null;
-    if (friend) begin(friend.seed, friend.level, "friend"); else resume();
+    if (friend) playFriend(); else resume();
     if (sent && !friend) say($("route"), "That link is cut off or from older rules, so here is a field of your own.");
   }
   open();

@@ -30,6 +30,8 @@ def ask(detector: Detector, tx: dict) -> float:
     """Score a copy of the transfer and refuse anything that isn't a number from 0 to 1."""
     try:
         s = detector.score({**tx, "signals": dict(tx["signals"])})
+    except DetectorError:
+        raise
     except Exception as e:
         raise DetectorError(f"{detector.name} crashed on a transfer: {e!r}") from e
     if isinstance(s, bool) or not isinstance(s, (int, float)) or math.isnan(s) or not 0 <= s <= 1:
@@ -37,18 +39,25 @@ def ask(detector: Detector, tx: dict) -> float:
     return float(s)
 
 
-def load_all() -> dict[str, type[Detector]]:
-    """Every detector in coldtrail/detectors, keyed by file name."""
+def keys() -> list[str]:
+    """The file name of every detector in coldtrail/detectors."""
     from . import detectors
 
-    found = {}
-    for m in sorted(pkgutil.iter_modules(detectors.__path__), key=lambda m: m.name):
-        module = importlib.import_module(f"{detectors.__name__}.{m.name}")
-        own = [
-            c for c in vars(module).values()
-            if isinstance(c, type) and issubclass(c, Detector) and c.__module__ == module.__name__
-        ]
-        if len(own) != 1:
-            raise DetectorError(f"detectors/{m.name}.py must define exactly one Detector, found {len(own)}")
-        found[m.name] = own[0]
-    return found
+    return sorted(m.name for m in pkgutil.iter_modules(detectors.__path__))
+
+
+def load(key: str) -> type[Detector]:
+    """One detector, by file name. Nothing else is imported, so a broken neighbour can't get in the way."""
+    module = importlib.import_module(f"{__package__}.detectors.{key}")
+    own = [
+        c for c in vars(module).values()
+        if isinstance(c, type) and issubclass(c, Detector) and c.__module__ == module.__name__
+    ]
+    if len(own) != 1:
+        raise DetectorError(f"detectors/{key}.py must define exactly one Detector, found {len(own)}")
+    return own[0]
+
+
+def load_all() -> dict[str, type[Detector]]:
+    """Every detector, keyed by file name."""
+    return {key: load(key) for key in keys()}

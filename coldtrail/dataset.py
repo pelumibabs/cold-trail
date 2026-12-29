@@ -1,4 +1,4 @@
-"""Check donated games and add them to data/games.jsonl. Names and dates are never stored."""
+"""Check posted games and add them to data/games.jsonl. Names and dates are never stored."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ MAX_MOVES = 200
 
 
 def check(text: str) -> dict:
-    """Read a donated game from JSON, or from an issue body with a ```json block."""
+    """Read a posted game from JSON, or from an issue body with a ```json block."""
     if "```" in text:
         text = text.split("```")[1].removeprefix("json")
     try:

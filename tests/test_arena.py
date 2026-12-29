@@ -1,13 +1,20 @@
 import ast
+import importlib
 import inspect
+import json
 import math
+import subprocess
+import sys
+from pathlib import Path
+from types import ModuleType
 
 import pytest
 
 from coldtrail import Detector
-from coldtrail.__main__ import month
+from coldtrail.__main__ import HELPERS, month
 from coldtrail.bank import TACTICS, run
-from coldtrail.detector import DetectorError, ask, load_all
+from coldtrail.booth import Booth
+from coldtrail.detector import DetectorError, ask, keys, load, load_all
 from coldtrail.ledger import SIGNALS, Account, Ledger
 from coldtrail.score import SEEDS, evaluate, fresh_months
 
@@ -208,22 +215,35 @@ def test_a_detector_that_memorised_the_public_months_is_caught():
     assert evaluate(Parrot, fresh_months()[:3]).score < 5
 
 
-ALLOWED = {"bisect", "collections", "coldtrail", "coldtrail.ledger", "coldtrail.trees", "coldtrail.weights", "dataclasses", "functools", "heapq", "itertools", "math", "random", "statistics"}
-OFF_LIMITS = {"open", "exec", "eval", "compile", "globals", "vars", "getattr", "__import__", "breakpoint", "input"}
+PYTHON = {"bisect", "collections", "dataclasses", "functools", "heapq", "itertools", "math", "random", "statistics"}
+ALLOWED = PYTHON | {"coldtrail", *(f"coldtrail.{name}" for name in HELPERS if name != "detector")}
+OFF_LIMITS = {"open", "exec", "eval", "compile", "globals", "locals", "vars", "getattr", "setattr", "__import__", "breakpoint", "input"}
+FRAMES = {"gi_frame", "cr_frame", "ag_frame", "tb_frame", "tb_next", "f_back", "f_locals", "f_globals", "f_builtins"}
 
 
 def peeks(source):
     """What a detector's code reaches for that it shouldn't: files, the network, or the simulator holding the answers."""
-    found = []
-    for n in ast.walk(ast.parse(source)):
+    tree, found, modules = ast.parse(source), [], {}
+    for n in ast.walk(tree):
         if isinstance(n, ast.Import):
             found += [a.name for a in n.names if a.name not in ALLOWED]
-        elif isinstance(n, ast.ImportFrom) and (n.level or n.module not in ALLOWED or n.module == "coldtrail" and {a.name for a in n.names} != {"Detector"}):
-            found.append(n.module or "a relative import")
-        elif isinstance(n, ast.Name) and n.id in OFF_LIMITS:
+            modules |= {a.asname or a.name: a.name for a in n.names if a.name in PYTHON}
+        elif isinstance(n, ast.ImportFrom):
+            if n.level or n.module not in ALLOWED or n.module == "coldtrail" and {a.name for a in n.names} != {"Detector"}:
+                found.append(n.module or "a relative import")
+            elif n.module in PYTHON:  # statistics.sys is one way to the whole interpreter
+                found += [a.name for a in n.names if a.name.startswith("_") or isinstance(getattr(importlib.import_module(n.module), a.name, None), ModuleType)]
+    owners = {id(n.value) for n in ast.walk(tree) if isinstance(n, ast.Attribute)}
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Name) and (n.id in OFF_LIMITS or n.id in modules and id(n) not in owners):  # no passing modules around
             found.append(n.id)
-        elif isinstance(n, ast.Attribute) and n.attr.startswith("__") and n.attr != "__init__":
-            found.append(n.attr)
+        elif isinstance(n, ast.Attribute):
+            owner = n.value.id if isinstance(n.value, ast.Name) else ""
+            own = owner == "self" and not n.attr.startswith("__") or n.attr == "__init__"
+            if n.attr.startswith("_") and not own or n.attr in FRAMES:
+                found.append(n.attr)
+            elif owner in modules and isinstance(getattr(importlib.import_module(modules[owner]), n.attr, None), ModuleType):
+                found.append(n.attr)
     return found
 
 
@@ -232,6 +252,66 @@ def test_detectors_only_use_what_they_are_given(key):
     assert not peeks(inspect.getsource(inspect.getmodule(load_all()[key])))
 
 
-@pytest.mark.parametrize("trick", ["import sys", "from coldtrail.bank import run", "from coldtrail import bank", "from . import thicket", "open('x')", "f.__globals__"])
+@pytest.mark.parametrize("trick", [
+    "import sys", "from coldtrail.bank import run", "from coldtrail import bank", "from . import thicket", "open('x')", "f.__globals__",
+    "import random\nrandom._os.sys", "import statistics as s\ns.sys", "from statistics import sys", "from random import _os", "import statistics\n[statistics][0].sys", "(i for i in x).gi_frame.f_back",
+])
 def test_a_detector_that_peeks_is_refused(trick):
     assert peeks(trick)
+
+
+def test_a_detector_in_the_booth_cannot_see_the_answers(tmp_path):
+    """One disguised cheat read the simulator's own variables and scored 100. In the booth there is nothing to read."""
+    spy = """
+import sys
+from coldtrail import Detector
+
+class Spy(Detector):
+    name = "Spy"
+
+    def score(self, tx):
+        frame = sys._getframe()
+        while frame:
+            if {"seed", "campaign", "is_fraud", "events"} & {*frame.f_locals}:
+                return 1.0
+            frame = frame.f_back
+        return 1.0 if "coldtrail.bank" in sys.modules or "coldtrail.score" in sys.modules else 0.0
+"""
+    file = Path(importlib.import_module("coldtrail.detectors").__path__[0]) / "zz_spy.py"
+    file.write_text(spy)
+    try:
+        with Booth("zz_spy") as booth:
+            assert all(s == 0 for _, _, s in run(booth, 3).log[:200])
+        importlib.invalidate_caches()
+        assert run(load("zz_spy")(), 3).log[0][2] == 1  # the same spy, let loose next to the simulator
+    finally:
+        file.unlink()
+
+
+def test_the_booth_gives_the_same_scores():
+    with Booth("apprentice") as booth:
+        assert run(booth, 5).log == run(load("apprentice")(), 5).log
+
+
+def test_a_detector_that_breaks_in_the_booth_is_a_named_error():
+    with Booth("apprentice") as booth, pytest.raises(DetectorError, match="Apprentice crashed"):
+        booth.score({"signals": {}})
+    with Booth("no_such_detector") as booth, pytest.raises(DetectorError, match="no_such_detector"):
+        booth.score({"signals": {}})
+
+
+@pytest.mark.parametrize("key", keys())
+def test_every_detector_runs_with_only_what_the_website_has(key, tmp_path):
+    """The site once shipped two of the files a detector may import, so the first one to use a third would have failed."""
+    root, home = Path(__file__).resolve().parents[1] / "coldtrail", tmp_path / "coldtrail"
+    (home / "detectors").mkdir(parents=True)
+    (home / "__init__.py").write_text("from .detector import Detector\n")
+    (home / "detectors/__init__.py").write_text("")
+    for name in HELPERS:
+        (home / f"{name}.py").write_text((root / f"{name}.py").read_text())
+    (home / f"detectors/{key}.py").write_text((root / f"detectors/{key}.py").read_text())
+    (home / "detectors/broken.py").write_text("import nothing_like_this")
+    tx = run(Open(), 3).log[0][0]
+    code = "import sys, json; sys.path.insert(0, sys.argv[1]); from coldtrail.detector import load, ask; print(ask(load(sys.argv[2])(), json.loads(sys.argv[3])))"
+    out = subprocess.run([sys.executable, "-I", "-c", code, str(tmp_path), key, json.dumps(tx)], capture_output=True, text=True, check=True).stdout
+    assert 0 <= float(out) <= 1

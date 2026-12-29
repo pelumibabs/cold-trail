@@ -1,4 +1,4 @@
-"""The rules of the browser game, so donated games can be replayed and checked.
+"""The rules of the browser game, so posted games can be replayed and checked.
 
 docs/engine.js holds the same rules. tests/test_parity.py keeps the two in step.
 """

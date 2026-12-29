@@ -45,6 +45,7 @@ class Result:
     blocked_legit: int = 0
     campaigns: list[Campaign] = field(default_factory=list)
     log: list[tuple[dict, bool, float]] = field(default_factory=list)  # transfer, is_fraud, score
+    cash: list[tuple[Campaign | None, float]] = field(default_factory=list)  # for each line of the log: whose theft, and how much it takes
     order: list[str] = field(default_factory=list)  # which tactic each week starts
 
 
@@ -140,14 +141,14 @@ def _scramble(rng: random.Random, ledger: Ledger, events: list) -> list:
     return [(h, kind, c, alias[who], d if kind == "pay" else (alias[d[0]], *d[1:])) for h, kind, c, who, d in events]
 
 
-def run(detector: Detector, seed: int) -> Result:
+def run(detector: Detector, seed: int, per_week: int = CAMPAIGNS_PER_WEEK) -> Result:
     """Play one month against one detector."""
     rng, reports = random.Random(seed), random.Random(seed + 0.5)
     ledger, events, result = Ledger(), [], Result()
     _legit(rng, ledger, events)
     result.order = rng.sample(TACTICS, len(TACTICS))
     for week, tactic in enumerate([rng.choice(TACTICS), *result.order], -1):  # week -1 is last month's end
-        for _ in range(CAMPAIGNS_PER_WEEK):
+        for _ in range(per_week):
             start = (week * 7 + rng.randrange(7)) * 24
             result.campaigns.append(_campaign(rng, ledger, tactic, start, events))
 
@@ -174,6 +175,7 @@ def run(detector: Detector, seed: int) -> Result:
         s = ask(detector, tx)
         is_fraud = campaign is not None
         result.log.append((tx, is_fraud, s))
+        result.cash.append((campaign, detail[2] if is_fraud else 0.0))
         blocked = s >= BLOCK_AT
         due = hour + reports.uniform(*REPORTED)
         if not is_fraud:

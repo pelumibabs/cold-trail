@@ -44,6 +44,8 @@
       const [v, then] = this.charge[account] || [0, hour];
       return v * Math.exp(-(hour - then) / weights().spike.tau);
     }
+    // Suspicion after some hours of leaking, for the strip under the field.
+    curve(v, hours) { return v * Math.exp(-hours / weights().spike.tau) / 2; }
     score({ hour, sender, payee, signals }) {
       const m = weights().spike;
       const v = this.level(sender, hour) + Math.max(m.bias + dot(m.w, signals), 0);
@@ -62,6 +64,7 @@
       const [v, then] = this.charge[account] || [0, hour];
       return v * Math.exp(-(hour - then) / weights().flock.tau);
     }
+    curve(v, hours) { return v * Math.exp(-hours / weights().flock.tau) / 2; }
     score({ hour, sender, payee, signals }) {
       const m = weights().flock, crowd = this.crowd[payee] || (this.crowd[payee] = new Set());
       const others = crowd.size - (crowd.has(sender) ? 1 : 0);
@@ -203,6 +206,16 @@
     }
   }
 
+  // Plays recorded moves again. Throws if any of them breaks the rules.
+  function replay(seed, detector, moves) {
+    const g = new Game(seed, detector);
+    for (const m of moves) {
+      if (!Array.isArray(m) || m[0] !== "wait" && m[0] !== "send" || m.length !== (m[0] === "wait" ? 2 : 4)) throw new Error("Unknown move.");
+      g[m[0]](...m.slice(1));
+    }
+    return g;
+  }
+
   // A thief that sees only what a player sees: the score after each transfer. It sends less and
   // waits longer when the owl looks up, and gets bolder when it doesn't.
   function thief(seed, detector, start, low, high, rest) {
@@ -242,18 +255,20 @@
     return g.cashed;
   }
 
-  // Par for a field: the best haul of 48 thieves who feel their way, from timid to reckless, and 36 creatures of habit.
-  function par(seed, make) {
-    let best = 0;
-    for (const start of [0.05, 0.1, 0.18, 0.3]) for (const [low, high] of [[0.15, 0.3], [0.3, 0.42], [0.4, 0.47]]) for (const rest of [0, 1, 3, 6]) best = Math.max(best, thief(seed, make(), start, low, high, rest));
-    for (const sum of [5000, 7500, 11000]) for (const out of [2300, 3000, 6000, 9000]) for (const rest of [1, 3, 6]) best = Math.max(best, habit(seed, make(), sum, out, rest));
-    return Math.round(best / 100) * 100;
+  // What 84 scripted thieves get out of a field: 48 who feel their way, from timid to reckless, and 36 creatures of habit.
+  function hauls(seed, make) {
+    const all = [];
+    for (const start of [0.05, 0.1, 0.18, 0.3]) for (const [low, high] of [[0.15, 0.3], [0.3, 0.42], [0.4, 0.47]]) for (const rest of [0, 1, 3, 6]) all.push(thief(seed, make(), start, low, high, rest));
+    for (const sum of [5000, 7500, 11000]) for (const out of [2300, 3000, 6000, 9000]) for (const rest of [1, 3, 6]) all.push(habit(seed, make(), sum, out, rest));
+    return all;
   }
+  // Par is the best of them.
+  const par = (seed, make) => Math.round(Math.max(...hauls(seed, make)) / 100) * 100;
 
   // Three feathers to aim for on every field. The third is par, so a thief who sees only what a player sees has done it.
   const marks = (p) => [0.3, 0.65, 1].map((x) => Math.round(p * x / 100) * 100);
 
-  const api = { Game, follow, marks, FIRST_SHARE, Rulebook, Scorecard, Spike, Flock, Thicket, par, rng, LOOT, HOURS, START_HOUR, BLOCK_AT, WAITS, NAMES, EXIT, VAULT };
+  const api = { Game, replay, follow, marks, FIRST_SHARE, Rulebook, Scorecard, Spike, Flock, Thicket, hauls, par, rng, LOOT, HOURS, START_HOUR, BLOCK_AT, WAITS, NAMES, EXIT, VAULT };
   root.ColdTrail = api;
   if (typeof module !== "undefined") module.exports = api;
 })(globalThis);

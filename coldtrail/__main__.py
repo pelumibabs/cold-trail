@@ -14,10 +14,10 @@ import sys
 from pathlib import Path
 
 from . import dataset
-from .bank import TACTICS
-from .detector import DetectorError, load_all
+from .bank import TACTICS, run
+from .detector import Detector, DetectorError, load_all
 from .game import IllegalMove
-from .score import evaluate
+from .score import SEEDS, evaluate
 
 ROOT = Path(__file__).resolve().parents[1]
 START, END = "<!-- leaderboard -->", "<!-- /leaderboard -->"
@@ -36,10 +36,27 @@ def table(rows: list[dict]) -> str:
     return "\n".join(out)
 
 
+def month(cls: type[Detector]) -> dict:
+    """Every transfer of the first leaderboard month, packed small for the chart on the website.
+
+    Two characters each: quarter hours since the last transfer, and the score in steps of 1/56,
+    so 28 and up is blocked. `fraud` holds the gaps between the positions of the fraud.
+    """
+    log = run(cls(), SEEDS[0]).log
+    quarter = [int(tx["hour"] * 4) for tx, _, _ in log]
+    fraud = [i for i, (_, is_fraud, _) in enumerate(log) if is_fraud]
+    gaps = [b - a for a, b in zip([0, *quarter], quarter)]
+    return {
+        "dots": "".join(chr(35 + min(g, 56)) + chr(35 + int(s * 56)) for g, (_, _, s) in zip(gaps, log)),
+        "fraud": [b - a for a, b in zip([0, *fraud], fraud)],
+    }
+
+
 def leaderboard() -> None:
-    rows, sources = [], {}
+    rows, sources, months = [], {}, {}
     for key, cls in load_all().items():
         rows.append({"key": key, "name": cls.name, "author": cls.author, "about": (cls.__doc__ or "").strip().split("\n")[0], **evaluate(cls).as_dict()})
+        months[key] = month(cls)
         if key not in IN_JAVASCRIPT:
             sources[key] = Path(inspect.getfile(cls)).read_text()
     rows.sort(key=lambda r: -r["score"])
@@ -50,6 +67,8 @@ def leaderboard() -> None:
     payload = {"rows": rows, "sources": sources, "lib": lib}
     (ROOT / "docs/leaderboard.js").write_text(
         "// Written by python -m coldtrail leaderboard\nglobalThis.COLD_TRAIL_BOARD = " + json.dumps(payload) + ";\n")
+    (ROOT / "docs/months.js").write_text(
+        "// Written by python -m coldtrail leaderboard\nglobalThis.COLD_TRAIL_MONTHS = " + json.dumps(months, separators=(",", ":")) + ";\n")
     readme = ROOT / "README.md"
     if readme.exists():
         t = readme.read_text()

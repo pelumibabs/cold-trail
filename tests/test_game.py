@@ -100,3 +100,10 @@ def test_donated_games_are_replayed(tmp_path):
 def test_replay_matches():
     game, g = random_game(12, "scorecard", random.Random(4))
     assert replay(12, game["moves"], load_all()["scorecard"]()).trail == g.trail
+
+
+def test_the_recorded_heist_plays_out_as_shown():
+    text = (ROOT / "docs/app.js").read_text(encoding="utf-8")
+    heist = json.loads(text.split("const HEIST = ")[1].split(";\n")[0])
+    g = replay(heist["seed"], heist["moves"], load_all()[heist["detector"]]())
+    assert g.cashed == heist["cashed"] and g.trail[-1]["blocked"]

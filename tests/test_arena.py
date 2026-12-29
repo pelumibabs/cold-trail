@@ -3,6 +3,7 @@ import math
 import pytest
 
 from coldtrail import Detector
+from coldtrail.__main__ import month
 from coldtrail.bank import TACTICS, run
 from coldtrail.detector import DetectorError, ask, load_all
 from coldtrail.ledger import SIGNALS, Account, Ledger
@@ -102,3 +103,12 @@ def test_every_detector_plays_a_full_month(key):
     cls = load_all()[key]
     assert cls.name != "Unnamed" and cls.author != "anonymous" and cls.__doc__
     assert run(cls(), 7).legit > 1000
+
+
+def test_the_month_chart_holds_every_transfer():
+    cls = load_all()["spike"]
+    packed, log = month(cls), run(cls(), SEEDS[0]).log
+    marks = [ord(c) - 35 for c in packed["dots"]]
+    assert [m >= 28 for m in marks[1::2]] == [s >= 0.5 for _, _, s in log]
+    assert sum(marks[::2]) == int(log[-1][0]["hour"] * 4)
+    assert len(packed["fraud"]) == sum(is_fraud for _, is_fraud, _ in log)

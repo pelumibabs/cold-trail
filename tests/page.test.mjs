@@ -81,6 +81,21 @@ test("the leaderboard can be read without agreeing, but playing asks first", () 
   linked.click("#watch"); assert.ok(linked.$("#welcome").hasAttribute("open")); assert.deepEqual(linked.errors, []);
 });
 
+test("the welcome's instructions work when followed word for word", async () => {
+  const page = open({ hash: "#leaderboard" }); page.window.location.hash = "";
+  page.click(bird("Heron")); page.click("#agree"); page.submit("#enter");
+  const send = async () => { assert.ok(!page.$("#send").disabled, page.text("#route")); page.submit("#move"); await page.pass(2500); };
+  page.click(bird("Heron")); await send();   // 1. Load a bird. Tap one, then Send.
+  while (/shut/i.test(page.text(bird("Exit")))) { rest(page, "1 hour"); await page.pass(900); }
+  page.click(bird("Heron")); page.click(bird("Exit")); await send();   // 2. Tap that bird, then Way out, and Send again.
+  const out = Number(page.text("#cashed").replace(",", "")); assert.ok(out > 0 || /frozen/.test(page.text("#verdict")));
+  if (out > 0) {   // and round again, with the next bird
+    page.click(bird("Kite")); assert.match(page.text("#route"), /^The stash sends to Kite/); await send();
+    page.click(bird("Exit")); assert.match(page.text("#route"), /^(Kite|Heron) sends to Way out|shut/);
+  }
+  assert.deepEqual(page.errors, []);
+});
+
 test("a game can be played to the end, compared, and picked up again", async () => {
   const page = open();
   page.click(bird("Heron")); page.submit("#move"); await page.pass(2500);

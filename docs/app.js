@@ -441,14 +441,23 @@
     if (game.accounts[from]) $("amount").value = num(Math.max(1, Math.min(to ? game.room(to) : Number.POSITIVE_INFINITY, E.offer(game, from))));
   }
 
+  // Two taps should do what the welcome says. A bird without crumbs is loaded from the stash, and a loaded one can go to the way out.
   function pick(id) {
     if (held()) return;
-    const has = game.accounts[id]?.balance > 0;
-    if (id === from) { from = to = null; }
+    const loaded = (n) => E.NAMES.includes(n) && !game.locked.has(n) && game.accounts[n].balance > 0;
+    const stash = !game.locked.has("Loot") && game.accounts.Loot.balance > 0, empty = E.NAMES.includes(id) && !game.accounts[id].balance;
+    const fullest = E.NAMES.filter(loaded).sort((a, b) => game.accounts[b].balance - game.accounts[a].balance)[0];
+    const leaving = to === "Exit" && E.NAMES.includes(from), choose = (a, b) => { from = a; to = b; suggest(); };
+    if (id === from) from = to = null;
+    else if (id === "Exit" && (!from || from === "Loot") && fullest) choose(loaded(to) ? to : fullest, "Exit");
+    else if (id !== "Exit" && id === to && loaded(id)) choose(id, null);   // tapped again, so now it sends
+    else if (empty && stash && (!from || leaving)) choose("Loot", id);
+    else if (leaving && loaded(id)) choose(id, "Exit");
     else if (from) { to = id; if (typed() > game.room(to) && game.room(to) > 0) $("amount").value = num(game.room(to)); }
-    else if (has) { from = id; to = null; suggest(); }
+    else if (game.accounts[id]?.balance > 0) choose(id, null);
     drawPlaces(); drawMove(); refresh();
-    if (!from && !has) say($("route"), id === "Exit" ? "Pick a sender first. The exit only receives." : `${title(id)} has no crumbs to send yet.`);
+    if (!from && id !== "Exit" && empty) say($("route"), `${title(id)} has no crumbs to send yet.`);
+    if (!from && id === "Exit") say($("route"), "Load a bird first. Only birds can use the way out.");
   }
 
   // A friend's link to today's field is today's one try too, so it is kept in the same place.

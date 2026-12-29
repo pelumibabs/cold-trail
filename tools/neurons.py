@@ -10,7 +10,6 @@ trained on. Every run draws 40 random sets of weights, keeps the best one and im
 Run: python tools/neurons.py   (about twenty minutes on four cores)
 """
 
-import json
 import math
 import random
 import sys
@@ -80,5 +79,3 @@ if __name__ == "__main__":
     for a, b in (("spiking", "memory"), ("memory", "no memory")):
         gap = [x - y for x, y in zip(by[a], by[b])]
         print(f"{a} minus {b}: {mean(gap):+.1f} ± {stdev(gap) / len(gap) ** 0.5:.1f}, better in {sum(g > 0 for g in gap)} of {len(gap)} months")
-    if len(sys.argv) > 1:
-        Path(sys.argv[1]).write_text(json.dumps(got))

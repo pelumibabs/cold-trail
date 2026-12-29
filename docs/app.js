@@ -346,7 +346,8 @@
     say($("lesson"), `${lesson()} Your best against ${foe.name}: ${num(best)}.`);
     const body = "Thanks for posting a game. It shows up beside other players on this field once this issue is open. Only the block below goes into the dataset, under CC0.\n\n```json\n" + JSON.stringify({ seed: game.seed, detector: foe.key, moves: game.moves, cashed: game.cashed }) + "\n```\n";
     const heading = (daily ? `Heist No. ${sitting.n}` : "Game") + `: ${num(game.cashed)} past ${foe.name}`;
-    $("donate").href = `${REPO}/issues/new?title=${encodeURIComponent(heading)}&body=${encodeURIComponent(body)}`;
+    issue = `${REPO}/issues/new?title=${encodeURIComponent(heading)}&body=${encodeURIComponent(body)}`;
+    offerPost();
     showPlayers().catch(console.error);
     say($("copy"), "Challenge a friend");
     drawPoster();
@@ -682,35 +683,34 @@
   // The month data is only fetched when the reader gets near it.
   new IntersectionObserver((hits, o) => { if (hits.some((x) => x.isIntersecting)) { o.disconnect(); document.head.append(el("script", { src: "months.js", onload: drawMonth, onerror: () => { $("month").hidden = true; $("monthLost").hidden = false; } })); } }, { rootMargin: "900px" }).observe($("month"));
 
-  /* ---------- the welcome: how to play, and the terms ---------- */
-
-  // The date on terms.html. A new date there and here asks everyone to agree again.
-  const TERMS = "2026-12-29";
+  /* ---------- the welcome: how to play ---------- */
   function welcome() {
-    const box = $("welcome"), tick = $("agree"), before = keep.get("terms") === TERMS;
-    if (!box.showModal) return;   // a browser too old for dialogs still gets the game
-    let entered = false, looking = false;
-    const nag = (text) => { say($("agreeFirst"), text); tick.setAttribute("aria-invalid", !!text); };
-    tick.checked = before;
-    tick.onchange = () => nag("");
-    box.addEventListener("cancel", (e) => e.preventDefault());
-    box.addEventListener("close", () => { if (!entered && !looking) box.showModal(); });   // some browsers let a second Escape through
-    $("look").onclick = () => { looking = true; box.close(); $("leaderboard").scrollIntoView(); };
-    // Looking around needs no agreement. Playing does, so the first try at it brings the welcome back.
-    const guard = (e) => {
-      if (entered || box.open || !e.target.closest("#play button, #play form, #ending button, .entry button + button")) return;
-      e.preventDefault(); e.stopPropagation(); looking = false; box.showModal(); $("enter").querySelector("button").focus();
-    };
-    for (const kind of ["click", "submit"]) document.addEventListener(kind, guard, true);
-    $("enter").onsubmit = (e) => {
-      e.preventDefault();
-      if (!tick.checked) { nag("Tick the box to agree, then play."); tick.focus(); return; }
-      keep.set("terms", TERMS);
-      entered = true; box.close();
-    };
-    if (["#leaderboard", "#compete"].includes(location.hash)) { looking = true; return; }
+    const box = $("welcome");
+    if (!box.showModal || ["#leaderboard", "#compete"].includes(location.hash)) return;   // a browser too old for dialogs still gets the game
+    $("look").onclick = () => { box.close(); $("leaderboard").scrollIntoView(); };
+    $("enter").onsubmit = (e) => { e.preventDefault(); box.close(); };
     box.showModal();
-    (before ? $("enter").querySelector("button") : $("welcomeTitle")).focus();
+    $("welcomeTitle").focus();
+  }
+
+  /* ---------- posting a game: the one thing that needs the terms ---------- */
+  // The date on terms.html. A new date there and here asks everyone to agree again before their next post.
+  const TERMS = "2026-12-29";
+  let issue = "";   // the ready-made GitHub issue for the game that just ended
+  function offerPost() {
+    // Without the tick the link leads to the box, so opening it in a new tab doesn't get around the question.
+    $("donate").href = $("agree").checked && issue ? issue : "#agree";
+  }
+  function askTerms() {
+    const tick = $("agree"), nag = (text) => { say($("agreeFirst"), text); tick.setAttribute("aria-invalid", !!text); };
+    // Its own name in storage: a tick from when playing needed one said nothing about posting.
+    tick.checked = keep.get("posting") === TERMS;
+    tick.onchange = () => { keep.set("posting", tick.checked ? TERMS : null); nag(""); offerPost(); };
+    $("donate").onclick = (e) => {
+      if (tick.checked) return;
+      e.preventDefault(); nag("Tick the box to agree, then post."); tick.focus();
+    };
+    offerPost();
   }
 
   /* ---------- start, or pick up where the player left off ---------- */
@@ -746,6 +746,7 @@
     if (friend) playFriend(); else resume();
     if (sent && !friend) say($("route"), "That link is cut off or from older rules, so here is a field of your own.");
   }
+  askTerms();
   open();
   welcome();
   addEventListener("hashchange", () => { if (location.hash.startsWith("#heist=") && !busy) { watching = 0; run = null; open(); scrollTo(0, 0); } });

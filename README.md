@@ -81,7 +81,7 @@ Honest customers are awkward too. They pay rent just after payday, buy sofas, sh
 
 ## Post a game
 
-Fraud data is usually scripted. Yours isn't. When a game ends, **Post this game** opens an issue with your moves filled in, and from then on your name and haul show up beside everyone else's on that field. There is no server: the page plays every posted game again before it counts, so the moves really do get that much out. It can't tell whether a person or a program thought of them.
+Fraud data is usually scripted. Yours isn't. When a game ends, tick the box for [the terms](https://pelumibabs.github.io/cold-trail/terms.html) and **Post this game** opens an issue with your moves filled in, and from then on your name and haul show up beside everyone else's on that field. There is no server: the page plays every posted game again before it counts, so the moves really do get that much out. It can't tell whether a person or a program thought of them.
 
 Posted games also feed an open dataset, [`data/games.jsonl`](data/). It starts empty, so the first games in it could be yours. The issue is public and shows your GitHub name; the dataset holds only the moves.
 

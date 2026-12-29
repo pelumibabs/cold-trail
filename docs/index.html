@@ -29,7 +29,7 @@
 </head>
 <body>
 <noscript><p class="nojs">Cold Trail needs JavaScript to play. You can read about it and see the leaderboard <a href="https://github.com/pelumibabs/cold-trail">on GitHub</a>.</p></noscript>
-<dialog id="welcome" closedby="none" aria-labelledby="welcomeTitle">
+<dialog id="welcome" aria-labelledby="welcomeTitle">
   <form id="enter" novalidate>
     <h2 id="welcomeTitle" tabindex="-1">How to play</h2>
     <p>You have 50,000 stolen crumbs. Sneak out as many as you can.</p>
@@ -40,10 +40,9 @@
       <li><b>Beat the clock.</b> You have 48 hours of game time to win up to three feathers.</li>
     </ol>
     <div class="foot">
-    <label class="agree"><input type="checkbox" id="agree" aria-describedby="agreeFirst"><span>I agree to the <a href="terms.html" target="_blank" rel="noopener">terms and conditions</a></span></label>
-    <p id="agreeFirst" role="alert"></p>
     <button class="go">Play now</button>
     <button type="button" class="look" id="look">Look at the leaderboard first</button>
+    <p class="small"><a href="terms.html" target="_blank" rel="noopener">Terms</a></p>
     </div>
   </form>
 </dialog>
@@ -106,7 +105,11 @@
     </div>
     <p id="tomorrow"></p>
     <div id="players" aria-live="polite"></div>
-    <p class="fine" id="donateNote"><a id="donate" href="https://github.com/pelumibabs/cold-trail/issues/new">Post this game</a> to stand beside other players on this field and join the open dataset. It opens a GitHub issue with your moves filled in. The issue is public and shows your GitHub name. Only the moves go into the dataset, free for anyone to use (CC0).</p>
+    <div id="post">
+      <label class="agree"><input type="checkbox" id="agree" autocomplete="off" aria-describedby="agreeFirst"><span>To post this game, I agree to the <a href="terms.html" target="_blank" rel="noopener">terms and conditions</a></span></label>
+      <p id="agreeFirst" role="alert"></p>
+    </div>
+    <p class="fine" id="donateNote"><a id="donate" href="#agree">Post this game</a> to stand beside other players on this field and join the open dataset. It opens a GitHub issue with your moves filled in. The issue is public and shows your GitHub name. Only the moves go into the dataset, free for anyone to use (CC0).</p>
   </div>
 </section>
 

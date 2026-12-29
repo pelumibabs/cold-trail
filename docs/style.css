@@ -56,12 +56,13 @@ html:has(#welcome[open]) { overflow: hidden; scrollbar-gutter: stable; }
 .agree input { flex: none; width: 24px; height: 24px; margin: 0; accent-color: var(--ink); cursor: pointer; }
 .agree:has([aria-invalid=true]) { background: #ffc6b8; }
 #agreeFirst { font-weight: 600; } #agreeFirst:not(:empty) { margin-top: 8px; }
-.foot { position: sticky; bottom: 0; padding-bottom: 14px; background: #fff; }
+.small { margin-top: 2px; text-align: center; font-size: .88rem; } .small a { display: inline-block; padding: 6px 10px; }
+.foot { position: sticky; bottom: 0; padding-block: 8px 10px; background: #fff; }
 #welcome .go { width: 100%; min-height: 60px; margin-top: 14px; border-radius: 18px; font-size: 1.3rem; font-weight: 700; }
 .look { width: 100%; min-height: 44px; margin-top: 6px; border: 0; background: none; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 
 @media (max-height: 560px) { /* a phone on its side */
-  #welcome form { padding-top: 14px; } .foot { padding-bottom: 6px; } .agree { min-height: 44px; margin-top: 10px; padding-block: 4px; } #welcome .go { min-height: 46px; margin-top: 8px; } .look { margin-top: 0; }
+  #welcome form { padding-top: 14px; } .foot { padding-bottom: 6px; } #welcome .go { min-height: 46px; margin-top: 8px; } .look { margin-top: 0; }
 }
 
 /* The controls */

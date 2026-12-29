@@ -55,36 +55,38 @@ const bird = (name) => `.place[data-id=${name}]`;
 const rest = (page, hours) => page.click([...page.window.document.querySelectorAll("#waits button")].find((b) => b.textContent === hours));
 async function finish(page) { while (!page.text("#route").startsWith("Game over")) rest(page, "12 hours"); await page.pass(1000); }
 
-test("the welcome stays until the terms are agreed to", () => {
-  const page = open(), up = () => page.$("#welcome").hasAttribute("open");
-  assert.ok(up() && !page.$("#agree").checked);
-  page.submit("#enter");
-  assert.ok(up()); assert.match(page.text("#agreeFirst"), /Tick the box/);
-  page.$("#welcome").close();   // a second Escape, in some browsers
-  assert.ok(up());
-  page.click("#agree"); page.submit("#enter");
-  assert.ok(!up()); assert.deepEqual(page.errors, []);
-  const agreed = JSON.parse(page.window.localStorage.getItem("coldtrail.terms"));
-  assert.ok(open({ kept: { terms: agreed } }).$("#agree").checked);
-  assert.ok(!open({ kept: { terms: "2020-01-01" } }).$("#agree").checked);
+test("anyone can play without agreeing to anything", () => {
+  const page = open(), up = () => page.$("#welcome").hasAttribute("open"), before = page.text("#route");
+  assert.ok(up()); assert.ok(!page.$("#welcome input"));
+  assert.equal(page.$("#welcome .small a").getAttribute("href"), "terms.html");
+  page.submit("#enter"); assert.ok(!up());
+  page.click(bird("Heron")); assert.ok(!up()); assert.notEqual(page.text("#route"), before);
+  const looked = open(); looked.click("#look"); assert.ok(!looked.$("#welcome").hasAttribute("open"));
+  looked.click(looked.$(".entry button + button")); assert.ok(!looked.$("#welcome").hasAttribute("open"));   // Play it
+  const linked = open({ hash: "#leaderboard" }); assert.ok(!linked.$("#welcome").hasAttribute("open"));
+  linked.click("#watch"); assert.ok(!linked.$("#welcome").hasAttribute("open"));
+  for (const p of [page, looked, linked]) { assert.equal(p.window.localStorage.getItem("coldtrail.posting"), null); assert.deepEqual(p.errors, []); }
 });
 
-test("the leaderboard can be read without agreeing, but playing asks first", () => {
-  const page = open(), up = () => page.$("#welcome").hasAttribute("open"), before = page.text("#route");
-  page.click("#look"); assert.ok(!up());
-  page.click(page.$(".entry button")); assert.ok(!up());   // See its month
-  page.click(bird("Heron")); assert.ok(up()); assert.equal(page.text("#route"), before);
-  page.click("#look"); page.submit("#move"); assert.ok(up());
-  page.click("#look"); page.click(page.$(".entry button + button")); assert.ok(up());   // Play it
-  page.click("#agree"); page.submit("#enter"); assert.ok(!up());
-  page.click(bird("Heron")); assert.ok(!up()); assert.notEqual(page.text("#route"), before);
-  const linked = open({ hash: "#leaderboard" }); assert.ok(!linked.$("#welcome").hasAttribute("open"));
-  linked.click("#watch"); assert.ok(linked.$("#welcome").hasAttribute("open")); assert.deepEqual(linked.errors, []);
+test("posting a game asks for the terms first, and remembers the answer until they change", async () => {
+  const page = open({ kept: { terms: "2026-12-29" } }), link = () => page.$("#donate").getAttribute("href");   // that tick was for playing
+  page.submit("#enter"); await finish(page);
+  const press = () => page.$("#donate").dispatchEvent(new page.window.MouseEvent("click", { cancelable: true, bubbles: true }));
+  assert.ok(!page.$("#agree").checked); assert.equal(link(), "#agree");
+  assert.equal(press(), false, "the link goes nowhere yet"); assert.match(page.text("#agreeFirst"), /Tick the box/);
+  assert.equal(page.window.document.activeElement.id, "agree");
+  page.click("#agree"); assert.equal(page.text("#agreeFirst"), ""); assert.match(link(), /issues\/new\?title=/);
+  const agreed = JSON.parse(page.window.localStorage.getItem("coldtrail.posting"));
+  page.click("#agree"); assert.equal(link(), "#agree");   // and it can be taken back
+  assert.equal(JSON.parse(page.window.localStorage.getItem("coldtrail.posting")), null);
+  const back = open({ kept: { posting: agreed } }); assert.ok(back.$("#agree").checked);
+  await finish(back); assert.match(back.$("#donate").href, /issues\/new/);
+  assert.ok(!open({ kept: { posting: "2020-01-01" } }).$("#agree").checked);
+  assert.deepEqual([...page.errors, ...back.errors], []);
 });
 
 test("the welcome's instructions work when followed word for word", async () => {
   const page = open({ hash: "#leaderboard" }); page.window.location.hash = "";
-  page.click(bird("Heron")); page.click("#agree"); page.submit("#enter");
   const send = async () => { assert.ok(!page.$("#send").disabled, page.text("#route")); page.submit("#move"); await page.pass(2500); };
   page.click(bird("Heron")); await send();   // 1. Load a bird. Tap one, then Send.
   while (/shut/i.test(page.text(bird("Exit")))) { rest(page, "1 hour"); await page.pass(900); }
@@ -105,6 +107,7 @@ test("a game can be played to the end, compared, and picked up again", async () 
   await finish(page);
   assert.ok(!page.$("#ending").hidden); assert.match(page.text("#versus"), /scripted thieves/);
   assert.match(page.text("#daily"), /Done/);
+  page.click("#agree");
   const game = JSON.parse(new URL(page.$("#donate").href).searchParams.get("body").match(/```json\s([\s\S]*?)```/)[1]);
   assert.equal(game.moves[0].join(), "send,Loot,Heron,4000");
 
@@ -148,13 +151,13 @@ test("the players' board leaves out copies, near copies and hauls nobody made", 
 
 test("a daily heist that runs past midnight belongs to the day it began", async () => {
   const clock = { now: new Date(2027, 0, 5, 23, 55).getTime() }, page = open({ clock }), kept = (k) => JSON.parse(page.window.localStorage.getItem("coldtrail." + k));
-  page.click("#agree"); page.submit("#enter");
+  page.submit("#enter");
   assert.match(page.text("#daily"), /No. 9/);
   rest(page, "1 hour");
   clock.now = new Date(2027, 0, 6, 0, 10).getTime();
   await finish(page);
   assert.equal(kept("daily").last, 9); assert.match(page.text("#tomorrow"), /No. 9 done.*No. 10 is already open/);
-  assert.match(decodeURIComponent(page.$("#donate").href), /Heist No. 9/);
+  page.click("#agree"); assert.match(decodeURIComponent(page.$("#donate").href), /Heist No. 9/);
   page.click("#expert"); page.click("#watch");   // off to the best thief and back
   assert.ok(!page.$("#ending").hidden); assert.match(page.text("#tomorrow"), /No. 9 done/);
   page.click("#daily"); assert.match(page.text("#daily"), /No. 10.*One try/); assert.ok(!page.text("#route").startsWith("Game over"));
@@ -165,7 +168,7 @@ test("a daily heist that runs past midnight belongs to the day it began", async 
 test("the keyboard and screen readers can follow a game", async () => {
   const page = open(), chosen = () => [...page.window.document.querySelectorAll(".place[aria-pressed=true]")].map((b) => b.dataset.id);
   assert.match(page.text(bird("Kite")), /0 of /);   // before anything is pressed: the labels know the screen is wide
-  page.click("#agree"); page.submit("#enter");
+  page.submit("#enter");
   page.click(bird("Kite")); assert.deepEqual(chosen(), ["Loot", "Kite"]);
   const limit = /0 of ([\d,]+)$/.exec(page.text(bird("Kite")))[1];
   page.$("#amount").value = limit; page.$("#amount").dispatchEvent(new page.window.Event("input", { bubbles: true }));

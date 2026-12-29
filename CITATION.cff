@@ -1,0 +1,10 @@
+cff-version: 1.2.0
+message: If you use Cold Trail in your work, please cite it.
+title: "Cold Trail: a browser game and an open benchmark for fraud detectors"
+type: software
+authors:
+  - name: Daniel Babs
+    alias: pelumibabs
+repository-code: "https://github.com/pelumibabs/cold-trail"
+url: "https://pelumibabs.github.io/cold-trail/"
+license: MIT

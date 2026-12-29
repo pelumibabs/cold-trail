@@ -237,17 +237,19 @@ def peeks(source):
         if isinstance(n, ast.Import | ast.ImportFrom):
             borrowed |= {(a.asname or a.name).split(".")[0] for a in n.names}
         if isinstance(n, ast.Import):
-            found += [a.name for a in n.names if a.name not in ALLOWED]
+            found += [a.name for a in n.names if a.name not in PYTHON]  # `import coldtrail` would lead to all of it
             modules |= {a.asname or a.name: a.name for a in n.names if a.name in PYTHON}
         elif isinstance(n, ast.ImportFrom):
             if n.level or n.module not in ALLOWED or n.module == "coldtrail" and {a.name for a in n.names} != {"Detector"}:
                 found.append(n.module or "a relative import")
-            elif n.module in PYTHON:  # statistics.sys is one way to the whole interpreter
+            elif n.module != "coldtrail":  # statistics.sys is one way to the whole interpreter
                 found += [a.name for a in n.names if a.name.startswith("_") or leads_out(n.module, a.name)]
     owners = {id(n.value) for n in ast.walk(tree) if isinstance(n, ast.Attribute)}
     for n in ast.walk(tree):
-        if isinstance(n, ast.Name) and (n.id in OFF_LIMITS or n.id in modules and id(n) not in owners):  # no passing modules around
+        if isinstance(n, ast.Name) and (n.id in OFF_LIMITS or n.id.startswith("__") or n.id in modules and id(n) not in owners):  # no passing modules around
             found.append(n.id)
+        elif isinstance(n, ast.MatchClass):  # `case Thing(__globals__=g)` reads an attribute without a dot
+            found += [a for a in n.kwd_attrs if a.startswith("_") or a in FRAMES]
         elif isinstance(n, ast.Attribute):
             owner = n.value.id if isinstance(n.value, ast.Name) else ""
             own = owner == "self" and not n.attr.startswith("__") or n.attr == "__init__"
@@ -267,6 +269,7 @@ def test_detectors_only_use_what_they_are_given(key):
     "import sys", "from coldtrail.bank import run", "from coldtrail import bank", "from . import thicket", "open('x')", "f.__globals__",
     "import random\nrandom._os.sys", "import statistics as s\ns.sys", "from statistics import sys", "from random import _os", "import statistics\n[statistics][0].sys", "(i for i in x).gi_frame.f_back",
     "import random\nrandom.Random = Mine", "from coldtrail import Detector\nDetector.score = f", "import heapq as h\ndel h.heappop",
+    "__builtins__['open']('x')", "import coldtrail\ncoldtrail.detector.importlib", "import coldtrail.ledger", "match f:\n    case object(__globals__=g): pass", "from coldtrail.ledger import math",
 ])
 def test_a_detector_that_peeks_is_refused(trick):
     assert peeks(trick)

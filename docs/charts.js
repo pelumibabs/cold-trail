@@ -4,7 +4,11 @@
   const { heat, rgb, clamp } = root.Scene || require("./scene.js");
   const FONT = '"Familjen Grotesk", "Trebuchet MS", sans-serif';
   const BIRD = { Loot: "#ffd27a", Magpie: "#5cc8f2", Heron: "#dbe6ff", Wren: "#f09a5c", Kite: "#ff6b52" };
-  const clock = (h) => { h %= 24; return h === 0 ? "midnight" : h === 12 ? "noon" : `${h % 12} ${h < 12 ? "am" : "pm"}`; };
+  const clock = (h) => {
+    h %= 24;
+    if (h === 0) return "midnight";
+    return h === 12 ? "noon" : `${h % 12} ${h < 12 ? "am" : "pm"}`;
+  };
   const hot = (score) => rgb(heat(score / 0.5));
 
   /**

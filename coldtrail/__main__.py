@@ -28,13 +28,18 @@ pct = lambda x, d=0: f"{100 * x:.{d}f}%"
 
 
 def table(rows: list[dict]) -> str:
-    out = ["| # | Detector | Score | Public months | Money saved | Honest transfers blocked | Right when fraud is rare | " + " | ".join(t.title() for t in TACTICS) + " | By |",
-           "|--:|---|--:|--:|--:|--:|--:|" + "--:|" * len(TACTICS) + "---|"]
+    """What the README shows."""
+    out = ["| # | Detector | Score | Money saved | Honest transfers blocked | Right when fraud is rare | By |", "|--:|---|--:|--:|--:|--:|---|"]
     for i, r in enumerate(rows, 1):
-        tactics = " | ".join(pct(r["by_tactic"][t]) for t in TACTICS)
-        out.append(f"| {i} | [{r['name']}](coldtrail/detectors/{r['key']}.py) | **{r['score']}** ± {r['error']} | {r['public']} | "
-                   f"{pct(r['saved'])} | {pct(r['false_blocks'], 2)} | {pct(r['right_when_rare'])} | {tactics} | [@{r['author']}](https://github.com/{r['author']}) |")
+        out.append(f"| {i} | [{r['name']}](coldtrail/detectors/{r['key']}.py) | **{r['score']}** ± {r['error']} | {pct(r['saved'])} | "
+                   f"{pct(r['false_blocks'], 2)} | {pct(r['right_when_rare'])} | [@{r['author']}](https://github.com/{r['author']}) |")
     return "\n".join(out)
+
+
+def report(r: dict) -> str:
+    """What `score` prints: the row for the README, and what it leaves out."""
+    tactics = ", ".join(f"{t} {pct(r['by_tactic'][t])}" for t in TACTICS)
+    return f"{table([r])}\n\nMoney saved by tactic: {tactics}.\nScore on the eight public months: {r['public']}."
 
 
 def month(key: str) -> dict:
@@ -103,7 +108,7 @@ def main() -> int:
                 print(f"No detector called {a.name}. Known: {', '.join(keys())}", file=sys.stderr)
                 return 1
             row = describe(a.name, fresh_months())
-            print(table([row]))
+            print(report(row))
             if row["public"] - row["score"] > 8:
                 print("It does much better on the public months than on new ones. It may be tuned to them.")
         else:

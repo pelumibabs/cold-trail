@@ -7,7 +7,7 @@
 
   const LOOT = 50000, START_HOUR = 9, HOURS = 48, BLOCK_AT = 0.5, WINDOW = 6, MATURE = 180;
   const DAY = 24, FIRST_SHARE = 0.08, WAITS = [1, 3, 6, 12], NAMES = ["Magpie", "Heron", "Wren", "Kite"], EXIT = "Exit", VAULT = "Loot";
-  const clamp = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
+  const clamp = (x) => Math.min(1, Math.max(0, x));
 
   function rng(seed) {
     let state = seed >>> 0;
@@ -110,7 +110,11 @@
     }
   }
 
-  const clock = (h) => { h %= DAY; return h === 0 ? "midnight" : h === 12 ? "noon" : `${h % 12} ${h < 12 ? "am" : "pm"}`; };
+  const clock = (h) => {
+    h %= DAY;
+    if (h === 0) return "midnight";
+    return h === 12 ? "noon" : `${h % 12} ${h < 12 ? "am" : "pm"}`;
+  };
 
   class Game {
     constructor(seed, detector) {

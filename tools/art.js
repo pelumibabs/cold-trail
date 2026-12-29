@@ -2,15 +2,15 @@
 // Run: npm install --no-save @napi-rs/canvas && node tools/art.js    (the GIF also needs ffmpeg; set FFMPEG if it is not in /usr/bin)
 
 const { createCanvas, GlobalFonts, Path2D } = require("@napi-rs/canvas");
-const { execFileSync } = require("child_process");
-const fs = require("fs"), os = require("os"), path = require("path");
+const { execFileSync } = require("node:child_process");
+const fs = require("node:fs"), os = require("node:os"), path = require("node:path");
 
 const DOCS = path.join(__dirname, "..", "docs");
 Object.assign(globalThis, { Path2D, makeCanvas: createCanvas });
 GlobalFonts.registerFromPath(path.join(DOCS, "fonts/familjen-grotesk.woff2"), "Familjen Grotesk");
 GlobalFonts.registerFromPath(path.join(DOCS, "fonts/climate-crisis.woff2"), "Climate Crisis");
 const E = require(path.join(DOCS, "engine.js")), S = require(path.join(DOCS, "scene.js")), C = require(path.join(DOCS, "charts.js"));
-const TAU = globalThis.COLD_TRAIL_WEIGHTS.spike.tau, NAMES = { Loot: "The stash", Exit: "Way out" };
+const NAMES = { Loot: "The stash", Exit: "Way out" };
 
 // One picture of a game. `run` is the walk in progress, if any.
 function state(g, o = {}) {
@@ -52,7 +52,7 @@ function demo() {
     }
     x.textAlign = "left"; x.fillStyle = "#fff"; x.font = '58px "Climate Crisis"'; x.fillText("Cold Trail", 26, 74);
     x.save(); x.translate(0, h); x.beginPath(); x.rect(0, 0, w, foot); x.clip();
-    C.trace(x, w, foot, { trail: o.run ? g.trail.slice(0, -1) : g.trail, hour: o.hour ?? g.hour, start: E.START_HOUR, hours: E.HOURS, limit: E.BLOCK_AT, shut: (h) => !g.gateOpen(h), spike: { make: () => new E.Spike(), tau: TAU }, empty: "" });
+    C.trace(x, w, foot, { trail: o.run ? g.trail.slice(0, -1) : g.trail, hour: o.hour ?? g.hour, start: E.START_HOUR, hours: E.HOURS, limit: E.BLOCK_AT, shut: (h) => !g.gateOpen(h), spike: () => new E.Spike(), empty: "" });
     x.restore();
     fs.writeFileSync(path.join(dir, String(frames++).padStart(4, "0") + ".png"), c.toBuffer("image/png"));
   }

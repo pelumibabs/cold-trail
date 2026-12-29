@@ -4,7 +4,7 @@
 2. Define one class that extends `Detector`, with a `name`, your GitHub name as `author`, and a one-line docstring. The docstring appears on the site.
 3. Return a number from 0 to 1 from `score()`. At 0.5 or more the transfer is blocked.
 4. Run `python -m coldtrail score your_name` and `python -m pytest`.
-5. Open a pull request with both scores (the public months and the new ones) and a sentence on the idea. Please don't commit leaderboard files. They are rebuilt after merging.
+5. Open a pull request with the table row it printed and a sentence on the idea. Please don't commit leaderboard files. They are rebuilt after merging.
 
 ## What you get
 
@@ -25,9 +25,32 @@ A fresh detector is made for every month, so you can keep state in `self`. Add `
 ## Rules
 
 - Standard library only, plus `coldtrail.ledger`, so it can run in the browser.
-- No network, files, or reading the simulator's internals. A test checks the code, and each month is scored in a separate process that doesn't hold the answers.
-- Don't train on the leaderboard seeds in `coldtrail/score.py`.
+- No network, files, or reading the simulator's internals. A test checks the code, and your detector runs in a separate process that doesn't hold the answers.
+- Don't train on the public seeds in `coldtrail/score.py`. The ranking is played on 40 new months, so it wouldn't help.
 - Honest results are welcome even when they don't top the table. An unusual idea with a low score is still worth playing against.
+
+## Ideas nobody has tried yet
+
+- **Follow the money.** Treat accounts as a graph and score how close a payee is to accounts that were reported.
+- **Know the customer.** Learn each account's own rhythm, its hours and its amounts, and flag what doesn't fit.
+- **Ask how surprised you are.** A Bayesian or hidden Markov model of what each tactic looks like, updated with every transfer.
+- **Only the odd ones out.** An isolation forest that never looks at a label.
+- **Hold back.** A detector that is almost never wrong when fraud is rare, whatever that costs in score.
+- **Small and strange.** The best score you can get in ten lines.
+
+# Under the hood
+
+The game rules exist in JavaScript for the browser ([`docs/engine.js`](docs/engine.js)) and in Python for the arena ([`coldtrail/game.py`](coldtrail/game.py)). Detectors without a JavaScript version run in the browser through [Pyodide](https://pyodide.org).
+
+The third feather is the best haul of 84 scripted thieves who see only what you see, and the others are 30% and 65% of it. `python tools/balance.py` looks for the best plan a thief could find by testing every move first, then replays it on other fields. A copied plan rarely gets far, and no single habit I searched for won the third feather on more than about one field in five.
+
+```bash
+python tools/balance.py                    # how much a player can get out
+python tools/train.py                      # train Spike, Flock and the scorecard again
+pip install jax && python tools/neurons.py          # train Murmur and repeat the spiking test (over an hour)
+pip install scikit-learn && python tools/grow.py    # grow the trees again
+node tools/art.js                          # redraw the pictures (see the top of the file)
+```
 
 # For maintainers
 

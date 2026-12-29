@@ -72,6 +72,7 @@
   let friend = null;    // the game in a friend's link
   let hauls = [];       // what each scripted thief gets out of this field
   let thieves = [];     // and the games they played
+  let after = null;     // the finished game to go back to once the best thief has been watched
   let marks = [];       // crumbs needed for one, two and three feathers. The last one is par.
 
   const TITLES = { Loot: "The stash", Exit: "Way out" };
@@ -164,6 +165,18 @@
   }));
   $("places").append(...Object.values(places));
 
+  const opens = () => C.clock(game.shuts + game.shutFor);
+  const gate = () => game.gateOpen() || game.over ? `${num(shown.cashed)} out` : `Shut until ${opens()}`;
+  function hours() {
+    if (game.over) return "";
+    return game.gateOpen() ? `The gate shuts at ${C.clock(game.shuts)} every day, for ${game.shutFor} hours.` : `The gate is shut until ${opens()}. Load up while you wait.`;
+  }
+  function purse(a, frozen) {
+    if (frozen) return "Frozen";
+    return num(shown.balance[a.id]) + (a.id === "Loot" ? "" : (W > 640 ? " of " : "/") + num(a.limit));
+  }
+  const about = (a) => `Usually sends ${num(a.usual)}. Account is ${num(a.age)} days old.` + (a.id === "Loot" ? "" : ` It can hold ${num(a.limit)}.`);
+
   function setPlaces() {
     const at = S.spots(W, H);
     for (const [id, b] of Object.entries(places)) { const [x, y] = at[id], tall = S.size(W, H, y) * 1.1; b.style.left = x + "px"; b.style.top = Math.round(y - tall) + "px"; b.style.height = Math.round(tall + 46) + "px"; }
@@ -171,8 +184,8 @@
   function drawPlaces() {
     for (const [id, b] of Object.entries(places)) {
       const a = game.accounts[id], frozen = shown.locked.has(id);
-      say(b.small, !a ? (game.gateOpen() || game.over ? `${num(shown.cashed)} out` : `Shut until ${C.clock(game.shuts + game.shutFor)}`) : frozen ? "Frozen" : id === "Loot" ? num(shown.balance[id]) : `${num(shown.balance[id])}${W > 640 ? " of " : "/"}${num(a.limit)}`);
-      b.title = a ? `Usually sends ${num(a.usual)}. Account is ${num(a.age)} days old.${id === "Loot" ? "" : ` It can hold ${num(a.limit)}.`}` : "";
+      say(b.small, a ? purse(a, frozen) : gate());
+      b.title = a ? about(a) : "";
       b.classList.toggle("from", id === from); b.classList.toggle("to", id === to);
       b.disabled = held() || frozen;
     }
@@ -190,14 +203,18 @@
   function drawClock() {
     const h = game.hour % 24, left = game.endHour - game.hour;
     say($("clock"), `Day ${Math.floor(game.hour / 24) + 1}, ${C.clock(h)}. ${left} hour${left === 1 ? "" : "s"} left.${h < 6 && left ? " Night transfers look odd." : ""}`);
-    say($("gate"), game.over ? "" : game.gateOpen() ? `The gate shuts at ${C.clock(game.shuts)} every day, for ${game.shutFor} hours.` : `The gate is shut until ${C.clock(game.shuts + game.shutFor)}. Load up while you wait.`);
+    say($("gate"), hours());
     say($("cashed"), num(shown.cashed));
     drawGoals();
     const warm = game.trail.reduce((m, t, i) => run && i === game.trail.length - 1 ? m : Math.max(m, danger(t.score) * Math.exp(-Math.max(0, game.hour - t.hour - 1) / 10)), 0);
     document.documentElement.style.setProperty("--melt", Math.round(1979 + 58 * Math.min(1, warm))); // the name melts as the trail warms up
   }
 
-  const beaten = () => { const n = hauls.filter((h) => h < game.cashed).length; return n ? `You did better than ${n === hauls.length ? "all" : `${n} of the`} ${hauls.length} scripted thieves.` : `Every one of the ${hauls.length} scripted thieves did better.`; };
+  function beaten() {
+    const n = hauls.filter((h) => h < game.cashed).length, all = hauls.length;
+    if (!n) return `Every one of the ${all} scripted thieves did better.`;
+    return n === all ? `You did better than all ${all} scripted thieves.` : `You did better than ${n} of the ${all} scripted thieves.`;
+  }
   const feathers = (sum) => marks.filter((m) => sum >= m).length;
   const COUNT = ["No feathers", "One feather", "Two feathers", "All three feathers"];
   const goals = [...$("goals").querySelectorAll(".goal")];
@@ -212,9 +229,20 @@
 
   const typed = () => { const t = $("amount").value.replace(/[,\s]/g, ""); return /^\d+$/.test(t) ? Number(t) : Number.NaN; };
 
+  // The line above the amount: what is happening now, or what to do next.
+  function route(why, n) {
+    if (busy) return "Loading the detector…";
+    if (run) return `${title(run.from)} sends ${num(run.amount)} to ${title(run.to)}`;
+    if (watching) return "Watching a recorded heist";
+    if (game.over) return "Game over.";
+    if (!from) return "Pick who sends.";
+    if (!to) return `${title(from)} sends to… pick who receives.`;
+    return why && n > 0 ? why : `${title(from)} sends to ${title(to)}`;
+  }
+
   function drawMove() {
     const a = from && game.accounts[from], n = typed(), why = from && to ? game.problem(from, to, n) : "", off = held();
-    say($("route"), busy ? "Loading the detector…" : watching ? (run ? `${title(run.from)} sends ${num(run.amount)} to ${title(run.to)}` : "Watching a recorded heist") : run ? `${title(run.from)} sends ${num(run.amount)} to ${title(run.to)}` : game.over ? "Game over." : !from ? "Pick who sends." : !to ? `${title(from)} sends to… pick who receives.` : why && Number.isFinite(n) && n > 0 ? why : `${title(from)} sends to ${title(to)}`);
+    say($("route"), route(why, n));
     $("send").disabled = off || !from || !to || !!why;
     for (const c of [$("amount"), $("slide"), ...$("shares").children]) c.disabled = off || !a;
     for (const c of $("waits").children) c.disabled = off;
@@ -223,7 +251,7 @@
 
   const LONELY = "hardly anyone else pays that account", WARM = "the trail was still warm from earlier transfers";
   function reasons(t, prior, alone) {
-    const s = t.signals, w = foe.key === "rulebook" ? { size: 1, rush: 1, drain: s.stranger === 1 ? 1 : .6, newborn: s.size >= .4 ? .5 : 0 } : M[foe.key]?.w || Object.fromEntries(Object.keys(s).map((k) => [k, 1]));
+    const s = t.signals, w = foe.key === "rulebook" ? { size: 1, rush: 1, drain: s.stranger === 1 ? 1 : 0.6, newborn: s.size >= 0.4 ? 0.5 : 0 } : M[foe.key]?.w || Object.fromEntries(Object.keys(s).map((k) => [k, 1]));
     const parts = Object.keys(w).map((k) => [w[k] * s[k], SIGNALS[k][0]]);
     if (alone) parts.push([alone, LONELY]);
     if (prior) parts.push([prior, WARM]);
@@ -255,11 +283,36 @@
     }
     if (!t) { v.replaceChildren(el("strong", { textContent: run ? "The owl is looking…" : `${foe.name} is watching` }), el("p", { textContent: run ? "" : foe.tip || TIPS[foe.key] })); return; }
     const d = danger(t.score), text = t.why.join(", and ");
-    v.classList.toggle("hot", t.blocked); v.classList.toggle("warm", !t.blocked && d > .55);
+    v.classList.toggle("hot", t.blocked); v.classList.toggle("warm", !t.blocked && d > 0.55);
+    const frozen = t.sender === "Loot" ? "The stash froze over" : `${title(t.sender)} is frozen`, passed = d > 0.55 ? "That raised an eyebrow" : "Slipped through";
     v.replaceChildren(
-      el("strong", { textContent: t.blocked ? `${title(t.sender)} ${t.sender === "Loot" ? "froze over" : "is frozen"}` : d > .55 ? "That raised an eyebrow" : "Slipped through" }),
-      el("p", { textContent: `Suspicion ${Math.round(t.score * 100)}%.${text ? ` ${t.blocked ? "Why" : "It noticed"}: ${text}.` : ""}` }),
+      el("strong", { textContent: t.blocked ? frozen : passed }),
+      el("p", { textContent: `Suspicion ${Math.round(t.score * 100)}%.` + (text && ` ${t.blocked ? "Why" : "It noticed"}: ${text}.`) }),
       el("div", { className: "signals" }, ...Object.entries(t.signals).map(([k, x]) => { const bar = el("i"); bar.style.setProperty("--v", Math.max(3, x * 100) + "%"); bar.style.setProperty("--c", S.rgb(S.heat(x))); return el("span", { title: SIGNALS[k][1] }, bar, k); })));
+  }
+
+  // How the game went: against a friend, or against the feathers and the scripted thieves.
+  function verdictOnGame() {
+    if (mode === "friend") {
+      const gap = game.cashed - friend.cashed;
+      if (!gap) return "A dead heat with your friend.";
+      return gap > 0 ? `You beat your friend by ${num(gap)}.` : `Your friend is still ahead by ${num(-gap)}.`;
+    }
+    if (!marks.length) return "";
+    const won = feathers(game.cashed);
+    return `${COUNT[won]}. ${beaten()} ` + (won < 3 ? `The ${["first", "second", "third"][won]} feather was ${num(marks[won] - game.cashed)} away.` : "The owl is furious.");
+  }
+
+  function lesson() {
+    const worst = game.trail.find((t) => t.blocked);
+    if (worst) return `First frozen: ${title(worst.sender)}, sending ${num(worst.amount)}. Why: ${(worst.why || reasons(worst)).join(", and ")}.`;
+    return game.hour >= game.endHour ? "Nobody got frozen, but the clock ran out." : "Nobody got frozen. A clean trail.";
+  }
+
+  function untilNext() {
+    const s = results(), now = new Date(), left = Math.ceil((new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1) - now) / 6e4);
+    const row = s.streak > 1 ? `${s.streak} days in a row. ` : "", wait = left >= 60 ? `${Math.floor(left / 60)} h ` : "";
+    return `Heist No. ${today().n} done. ${row}The next one opens in ${wait}${left % 60} min.`;
   }
 
   function drawEnd() {
@@ -271,20 +324,18 @@
       const old = results(), { n } = today(), streak = old.last === n - 1 ? old.streak + 1 : 1;
       keep.set("daily", { last: n, cashed: game.cashed, streak, longest: Math.max(streak, old.longest || 0) });
     }
-    const best = Math.max(game.cashed, keep.get("best." + foe.key) || 0), worst = game.trail.find((t) => t.blocked);
+    const best = Math.max(game.cashed, keep.get("best." + foe.key) || 0);
     keep.set("best." + foe.key, best);
     say($("result"), game.cashed ? `${num(game.cashed)} crumbs out, past ${foe.name}` : `${foe.name} kept every crumb`);
-    const won = feathers(game.cashed), gap = friend ? game.cashed - friend.cashed : 0;
-    say($("versus"), mode === "friend" ? (gap > 0 ? `You beat your friend by ${num(gap)}.` : gap < 0 ? `Your friend is still ahead by ${num(-gap)}.` : "A dead heat with your friend.")
-      : marks.length ? `${COUNT[won]}. ${beaten()} ${won < 3 ? `The ${["first", "second", "third"][won]} feather was ${num(marks[won] - game.cashed)} away.` : "The owl is furious."}` : "");
-    const s = results(), now = new Date(), left = Math.ceil((new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1) - now) / 6e4);
+    say($("versus"), verdictOnGame());
     $("tomorrow").hidden = !daily;
     $("expert").hidden = !marks.length;
-    say($("tomorrow"), `Heist No. ${today().n} done. ${s.streak > 1 ? `${s.streak} days in a row. ` : ""}The next one opens in ${left >= 60 ? `${Math.floor(left / 60)} h ` : ""}${left % 60} min.`);
+    say($("tomorrow"), untilNext());
     $("lesson").style.whiteSpace = "";
-    say($("lesson"), (worst ? `First frozen: ${title(worst.sender)}, sending ${num(worst.amount)}. Why: ${(worst.why || reasons(worst)).join(", and ")}.` : game.hour >= game.endHour ? "Nobody got frozen, but the clock ran out." : "Nobody got frozen. A clean trail.") + ` Your best against ${foe.name}: ${num(best)}.`);
+    say($("lesson"), `${lesson()} Your best against ${foe.name}: ${num(best)}.`);
     const body = "Thanks for posting a game. It shows up beside other players on this field once this issue is open. Only the block below goes into the dataset, under CC0.\n\n```json\n" + JSON.stringify({ seed: game.seed, detector: foe.key, moves: game.moves, cashed: game.cashed }) + "\n```\n";
-    $("donate").href = `${REPO}/issues/new?title=${encodeURIComponent(`${daily ? `Heist No. ${today().n}` : "Game"}: ${num(game.cashed)} past ${foe.name}`)}&body=${encodeURIComponent(body)}`;
+    const heading = (daily ? `Heist No. ${today().n}` : "Game") + `: ${num(game.cashed)} past ${foe.name}`;
+    $("donate").href = `${REPO}/issues/new?title=${encodeURIComponent(heading)}&body=${encodeURIComponent(body)}`;
     showPlayers().catch(console.error);
     say($("copy"), "Challenge a friend");
     drawPoster();
@@ -326,8 +377,10 @@
     }
     const rows = [...best].map(([who, cashed]) => ({ who, cashed })).sort((a, b) => b.cashed - a.cashed);
     const ahead = rows.filter((p) => p.cashed > game.cashed).length;
+    let news = "Nobody has posted a game on this field yet";
+    if (rows.length) news = ahead ? `${ahead} of ${rows.length} who posted this field got more out` : "Nobody who posted this field got more out";
     box.replaceChildren(
-      el("h3", { textContent: !rows.length ? "Nobody has posted a game on this field yet" : ahead ? `${ahead} of ${rows.length} who posted this field got more out` : "Nobody who posted this field got more out" }),
+      el("h3", { textContent: news }),
       ...(rows.length ? [el("ol", {}, ...rows.slice(0, 5).map((p) => el("li", {}, el("span", { textContent: p.who }), el("b", { textContent: num(p.cashed) }))))] : []));
   }
 
@@ -354,7 +407,8 @@
       say($("dareText"), `A friend got ${num(friend.cashed)} crumbs past ${friend.level.name} on ${spoiler ? "today's field. You can watch how once you've had your try" : "this field"}.`);
       $("dareWatch").hidden = spoiler;
     }
-    say($("watch"), watching ? "Stop watching" : game.recorded ? "Now you try" : "Watch a heist");
+    const back = after ? "Back to my game" : "Now you try", idle = game.recorded ? back : "Watch a heist";
+    say($("watch"), watching ? "Stop watching" : idle);
     $("watch").disabled = busy;
     refresh();
   }
@@ -429,7 +483,7 @@
 
   function begin(seed, level = foe, how = "free") {
     if (!marks.length || !game || game.seed !== seed || foe !== level) { thieves = E.thieves(seed, level.make); hauls = thieves.map((g) => g.cashed); marks = E.marks(Math.round(Math.max(...hauls) / 100) * 100); }
-    mode = how; if (how !== "friend") friend = null;
+    mode = how; after = null; if (how !== "friend") friend = null;
     foe = level; from = "Loot"; to = null; last = null; run = null; walked = null;
     game = new E.Game(seed, foe.make()); shown = snapshot();
     Object.assign(fx, { hour: game.hour, hourTo: game.hour, ice: {}, puff: null });
@@ -450,9 +504,16 @@
       if (watching !== me) return;
     }
     watching = 0; draw();
-    say($("route"), `${num(game.cashed)} out. Can you beat that?`);
+    say($("route"), after ? `${num(game.cashed)} out. That was the best of the ${hauls.length} scripted thieves.` : `${num(game.cashed)} out. Can you beat that?`);
   }
-  function stopWatching() { if (watching || game.recorded) { watching = 0; if (friend) playFriend(); else resume(); } }
+  function stopWatching() {
+    if (!watching && !game.recorded) return;
+    watching = 0;
+    const back = after;
+    if (back) { friend = back.friend; pickUp(back.old, back.level, back.how, true); }
+    else if (friend) playFriend();
+    else resume();
+  }
 
   /* ---------- detectors that only exist in Python ---------- */
 
@@ -501,7 +562,7 @@
     begin(practice(), level); save();
   }
   $("opponents").replaceChildren(...LEVELS.map((l) => { const b = el("button", { type: "button", onclick: () => practise(l) }, l.name, el("small", { textContent: l.hint })); b.dataset.key = l.key; return b; }));
-  $("shares").replaceChildren(...[[.1, "10%"], [.25, "25%"], [.5, "Half"], [1, "All"]].map(([p, t]) => el("button", { type: "button", textContent: t, onclick: () => { share(p); drawMove(); } })));
+  $("shares").replaceChildren(...[[0.1, "10%"], [0.25, "25%"], [0.5, "Half"], [1, "All"]].map(([p, t]) => el("button", { type: "button", textContent: t, onclick: () => { share(p); drawMove(); } })));
   $("waits").replaceChildren(...E.WAITS.map((h) => el("button", { type: "button", textContent: h === 1 ? "1 hour" : `${h} hours`, onclick: () => wait(h) })));
   $("slide").oninput = () => { share($("slide").value / 100); drawMove(); };
   $("amount").oninput = drawMove;
@@ -519,14 +580,21 @@
   $("daily").onclick = () => { stopWatching(); if (doneToday()) say($("route"), `Today's heist is done. Come back tomorrow, or practise against any owl.`); else playToday(); };
   $("expert").onclick = () => {
     const top = thieves.reduce((a, b) => (b.cashed > a.cashed ? b : a));
+    const mine = { old: { seed: game.seed, moves: game.moves }, level: foe, how: mode, friend };
     watchHeist({ seed: game.seed, level: foe, moves: top.moves }).catch(console.error);
+    after = mine; draw();
   };
   $("dareWatch").onclick = () => watchHeist(friend);
   $("darePlay").onclick = () => { watching = 0; playFriend(); $("play").scrollIntoView({ behavior: calm.matches ? "auto" : "smooth" }); };
   $("again").onclick = () => { begin(game.seed, foe, mode === "friend" ? "friend" : "free"); save(); $("play").scrollIntoView(); };
   $("fresh").onclick = () => { begin(Math.floor(Math.random() * 2 ** 32)); save(); $("play").scrollIntoView(); };
+  const square = (t) => {
+    if (t.blocked) return "🧊";
+    if (danger(t.score) > 0.75) return "🟥";
+    return danger(t.score) > 0.45 ? "🟧" : "🟦";
+  };
   $("copy").onclick = async () => {
-    const squares = game.trail.map((t) => (t.blocked ? "🧊" : danger(t.score) > .75 ? "🟥" : danger(t.score) > .45 ? "🟧" : "🟦")).join("");
+    const squares = game.trail.map(square).join("");
     const text = `Cold Trail ${mode === "daily" ? `No. ${today().n} ` : ""}vs ${foe.name}\n${num(game.cashed)} crumbs out ${"🪶".repeat(feathers(game.cashed))}\n${squares}`;
     const link = levelOf(foe.key) ? pack(game, foe.key) : SITE, all = `${text}\n${levelOf(foe.key) ? "Watch me, then beat it: " : ""}${link}`;
     if (navigator.share && matchMedia("(pointer: coarse)").matches) { try { await navigator.share({ text: all }); return; } catch (e) { if (e.name === "AbortError") return; } }
@@ -573,13 +641,13 @@
   /* ---------- start, or pick up where the player left off ---------- */
 
   // Picks up a stored game. Returns false if there is none, it is over, or it no longer fits the rules.
-  function pickUp(old, level, how) {
+  function pickUp(old, level, how, finished = false) {
     if (!level || !Array.isArray(old?.moves) || !old.moves.length) return false;
     try {
       begin(old.seed, level, how);
       for (const [kind, ...a] of old.moves) { if (kind === "send") act(...a); else game.wait(...a); }
-      if (game.over && how === "free") return false;
-      if (game.locked.has(from) || !game.accounts[from].balance) from = null;
+      if (game.over && how === "free" && !finished) return false;
+      if (game.over || game.locked.has(from) || !game.accounts[from].balance) from = null;
       shown = snapshot(); fx.hour = fx.hourTo = game.hour; suggest(); draw();
       return true;
     } catch { return false; }

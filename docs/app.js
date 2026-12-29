@@ -342,9 +342,10 @@
   }
 
   /* Everyone who posted a game on this field. A posted game is a GitHub issue with the moves in it, and
-     each one is played again here before it counts, so its moves really do get that much out. Copies of an
-     earlier post or of a scripted thief are left out. Nothing here can tell who thought of the moves. */
+     each one is played again here before it counts, so its moves really do get that much out. Copies and
+     near copies of an earlier post or of a scripted thief are left out. Nothing here can tell who thought of the moves. */
   const REPLAYS = 60;
+  const twins = (a, b) => a.length === b.length && a.every((m, i) => m.slice(0, -1).join() === b[i].slice(0, -1).join() && Math.abs(m.at(-1) - b[i].at(-1)) <= 0.1 * b[i].at(-1));
   let asked = "";
   function posted(issue) {
     const text = typeof issue.body === "string" && issue.body.length < 20000 ? /```json\s([\s\S]*?)```/.exec(issue.body)?.[1] : null;
@@ -353,7 +354,7 @@
       const g = JSON.parse(text);
       if (g.seed !== game.seed || g.detector !== foe.key || !Array.isArray(g.moves) || g.moves.length > 200) return null;
       const played = E.replay(g.seed, foe.make(), g.moves);
-      return { who: String(issue.user.login), cashed: played.cashed, moves: JSON.stringify(played.moves) };
+      return { who: String(issue.user.login), cashed: played.cashed, moves: played.moves };
     } catch { return null; }
   }
   async function showPlayers() {
@@ -368,11 +369,11 @@
       issues = await answer.json();
     } catch { return; } // offline, or GitHub has had enough of us: the game doesn't need it
     if (asked !== field || !Array.isArray(issues)) return;
-    const best = new Map(), known = new Set(thieves.map((g) => JSON.stringify(g.moves)));
+    const best = new Map(), known = thieves.map((g) => g.moves);
     for (const issue of issues.filter((i) => typeof i.body === "string" && i.body.includes(`"seed":${game.seed},`)).reverse().slice(0, REPLAYS)) {
       const p = posted(issue);
-      if (!p || known.has(p.moves)) continue;
-      known.add(p.moves);
+      if (!p || known.some((moves) => twins(p.moves, moves))) continue;
+      known.push(p.moves);
       best.set(p.who, Math.max(p.cashed, best.get(p.who) || 0));
     }
     const rows = [...best].map(([who, cashed]) => ({ who, cashed })).sort((a, b) => b.cashed - a.cashed);

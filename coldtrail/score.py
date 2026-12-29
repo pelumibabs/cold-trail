@@ -41,8 +41,8 @@ def _month(detector: Detector, seed: int) -> dict:
 
 
 def fresh_months() -> list[int]:
-    """Seeds nobody can have trained on, because they are drawn now."""
-    return SystemRandom().sample(range(10**6, 10**9), FRESH)
+    """Seeds nobody can have trained on, because they are drawn now, and too many to try them all."""
+    return [SystemRandom().getrandbits(128) for _ in range(FRESH)]
 
 
 def _summary(months: list[dict]) -> Score:

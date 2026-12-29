@@ -42,13 +42,13 @@ Then open a pull request. Once it's merged, people can play against your detecto
 <!-- leaderboard -->
 | # | Detector | Score | Money saved | Honest transfers blocked | Right when fraud is rare | By |
 |--:|---|--:|--:|--:|--:|---|
-| 1 | [Thicket](coldtrail/detectors/thicket.py) | **86.8** ± 0.6 | 90% | 0.36% | 20% | [@pelumibabs](https://github.com/pelumibabs) |
-| 2 | [Murmur](coldtrail/detectors/murmur.py) | **85.6** ± 0.6 | 92% | 0.63% | 13% | [@pelumibabs](https://github.com/pelumibabs) |
-| 3 | [Flock](coldtrail/detectors/flock.py) | **71.0** ± 0.7 | 77% | 0.62% | 17% | [@pelumibabs](https://github.com/pelumibabs) |
-| 4 | [Spike](coldtrail/detectors/spike.py) | **62.5** ± 0.6 | 67% | 0.43% | 13% | [@pelumibabs](https://github.com/pelumibabs) |
-| 5 | [Scorecard](coldtrail/detectors/scorecard.py) | **53.2** ± 0.9 | 61% | 0.75% | 7% | [@pelumibabs](https://github.com/pelumibabs) |
-| 6 | [Apprentice](coldtrail/detectors/apprentice.py) | **52.3** ± 0.9 | 66% | 1.41% | 9% | [@pelumibabs](https://github.com/pelumibabs) |
-| 7 | [Rulebook](coldtrail/detectors/rulebook.py) | **15.7** ± 1.1 | 62% | 4.66% | 1% | [@pelumibabs](https://github.com/pelumibabs) |
+| 1 | [Thicket](coldtrail/detectors/thicket.py) | **88.0** ± 0.4 | 92% | 0.36% | 20% | [@pelumibabs](https://github.com/pelumibabs) |
+| 2 | [Murmur](coldtrail/detectors/murmur.py) | **85.9** ± 0.6 | 92% | 0.61% | 11% | [@pelumibabs](https://github.com/pelumibabs) |
+| 3 | [Flock](coldtrail/detectors/flock.py) | **71.2** ± 0.8 | 78% | 0.65% | 19% | [@pelumibabs](https://github.com/pelumibabs) |
+| 4 | [Spike](coldtrail/detectors/spike.py) | **63.8** ± 0.5 | 68% | 0.43% | 12% | [@pelumibabs](https://github.com/pelumibabs) |
+| 5 | [Scorecard](coldtrail/detectors/scorecard.py) | **53.5** ± 0.9 | 61% | 0.77% | 7% | [@pelumibabs](https://github.com/pelumibabs) |
+| 6 | [Apprentice](coldtrail/detectors/apprentice.py) | **52.1** ± 0.8 | 69% | 1.65% | 9% | [@pelumibabs](https://github.com/pelumibabs) |
+| 7 | [Rulebook](coldtrail/detectors/rulebook.py) | **17.0** ± 1.2 | 63% | 4.61% | 1% | [@pelumibabs](https://github.com/pelumibabs) |
 <!-- /leaderboard -->
 
 **`Thicket` is the one to beat:** a hundred boosted trees, the standard tool for this job. `Murmur`, twenty-four spiking neurons on every account, is one or two points behind it.
@@ -61,7 +61,7 @@ Score is the share of money saved, minus 10 points for every 1% of honest transf
 
 - **A good bank guard isn't always a good owl.** `Thicket` is far ahead of `Spike` at the bank, yet in the game it is no harder to rob.
 - **Memory helps, spikes cost.** I trained the same small network 36 times. With only the transfer itself to look at, a leaking memory is worth 29 points or more. Sending whole spikes in place of a smooth signal costs about 2 points when the network sees everything, and 10 when it doesn't.
-- **Simulated fraud leaks.** Six giveaways and two ways to rig the scoring have been found and closed here. One giveaway was worth 92 points to five lines of code.
+- **Simulated fraud leaks.** Six giveaways and three ways to rig the scoring have been found and closed here. One giveaway was worth 92 points to five lines of code.
 
 The tests, the numbers and what they don't show are in [RESEARCH.md](RESEARCH.md).
 

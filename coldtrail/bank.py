@@ -15,6 +15,7 @@ so nothing can be read from them.
 
 from __future__ import annotations
 
+import hashlib
 import heapq
 import random
 from dataclasses import dataclass, field
@@ -28,6 +29,27 @@ CAMPAIGNS_PER_WEEK = 8
 TACTICS = ("smash", "drip", "relay", "mimic")
 MULES = 24
 REPORTED = (24, 72)  # hours until the truth about a transfer comes out
+
+
+class Dice(random.Random):
+    """Dice nobody can predict: a hash of the month's seed and a counter.
+
+    Python's own generator can be run backwards. The exact age of one account was enough to work out
+    a month's seed, and with that a detector could have replayed the month and known every answer.
+    """
+
+    def seed(self, a=None, version=2):
+        self.key, self.rolls, self.gauss_next = str(a).encode(), 0, None
+
+    def getrandbits(self, k):
+        out = b""
+        while 8 * len(out) < k:
+            out += hashlib.blake2b(self.rolls.to_bytes(8, "big"), key=hashlib.sha256(self.key).digest()).digest()
+            self.rolls += 1
+        return int.from_bytes(out, "big") >> 8 * len(out) - k
+
+    def random(self):
+        return self.getrandbits(53) * 2**-53
 
 
 @dataclass
@@ -143,7 +165,7 @@ def _scramble(rng: random.Random, ledger: Ledger, events: list) -> list:
 
 def run(detector: Detector, seed: int, per_week: int = CAMPAIGNS_PER_WEEK) -> Result:
     """Play one month against one detector."""
-    rng, reports = random.Random(seed), random.Random(seed + 0.5)
+    rng, reports = Dice(seed), Dice(f"{seed} reports")
     ledger, events, result = Ledger(), [], Result()
     _legit(rng, ledger, events)
     result.order = rng.sample(TACTICS, len(TACTICS))

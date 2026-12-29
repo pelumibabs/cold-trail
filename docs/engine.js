@@ -273,7 +273,7 @@
   const par = (seed, make) => Math.round(Math.max(...hauls(seed, make)) / 100) * 100;
 
   // Three feathers to aim for on every field. The third is par, so a thief who sees only what a player sees has done it.
-  const marks = (p) => [0.3, 0.65, 1].map((x) => Math.round(p * x / 100) * 100);
+  const marks = (p) => [0.2, 0.6, 1].map((x) => Math.round(p * x / 100) * 100);
 
   const api = { Game, replay, follow, marks, FIRST_SHARE, Rulebook, Scorecard, Spike, Flock, Thicket, thieves, hauls, par, rng, LOOT, HOURS, START_HOUR, BLOCK_AT, WAITS, NAMES, EXIT, VAULT };
   root.ColdTrail = api;

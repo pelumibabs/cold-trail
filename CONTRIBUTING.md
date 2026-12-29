@@ -42,7 +42,7 @@ A fresh detector is made for every month, so you can keep state in `self`. Add `
 
 The game rules exist in JavaScript for the browser ([`docs/engine.js`](docs/engine.js)) and in Python for the arena ([`coldtrail/game.py`](coldtrail/game.py)). Detectors without a JavaScript version run in the browser through [Pyodide](https://pyodide.org).
 
-The third feather is the best haul of 84 scripted thieves who see only what you see, and the others are 30% and 65% of it. `python tools/balance.py` looks for the best plan a thief could find by testing every move first, then replays it on other fields. A copied plan rarely gets far, and no single habit I searched for won the third feather on more than about one field in five.
+The third feather is the best haul of 84 scripted thieves who see only what you see, and the others are 20% and 60% of it. `python tools/balance.py` looks for the best plan a thief could find by testing every move first, then replays it on other fields. A copied plan rarely gets far, and no single habit I searched for won the third feather on more than about one field in five.
 
 ```bash
 python tools/balance.py                    # how much a player can get out
@@ -55,5 +55,7 @@ node tools/art.js                          # redraw the pictures (see the top of
 # For maintainers
 
 Read a detector before merging it: it runs on your machine and in players' browsers. After merging, run `python -m coldtrail leaderboard` and commit the result. To add a posted game to the dataset, save the issue text to a file and run `python -m coldtrail add-game file.md`.
+
+If you touch the page, run `npm ci && npm test`. It plays the real page without a browser: the welcome, a whole game, a friend's link and the players' board.
 
 If you change a game rule, change `coldtrail/` and `docs/engine.js` together. The tests will tell you if they disagree.

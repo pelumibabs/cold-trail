@@ -1,0 +1,6 @@
+{
+  "private": true,
+  "description": "Only for testing the page. The game and the arena need nothing installed.",
+  "scripts": { "test": "node --test tests/page.test.mjs" },
+  "devDependencies": { "jsdom": "28.0.0" }
+}

@@ -1,0 +1,117 @@
+// Plays the real page without a browser: the clock is moved by hand and nothing is drawn.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { setImmediate as breathe } from "node:timers/promises";
+import { JSDOM, VirtualConsole } from "jsdom";
+
+const read = (name) => readFileSync(new URL(`../docs/${name}`, import.meta.url), "utf8");
+const SCRIPTS = ["weights", "trees", "engine", "leaderboard", "scene", "charts", "app"];
+
+// A pen that accepts every order and draws nothing.
+const pen = () => new Proxy({}, { get: (own, k) => k in own ? own[k] : (k === "measureText" ? () => ({ width: 10 }) : () => pen()), set: (own, k, v) => { own[k] = v; return true; } });
+
+function open({ hash = "", kept = {}, issues = null } = {}) {
+  const errors = [], talk = new VirtualConsole();
+  talk.on("jsdomError", (e) => errors.push(e)); talk.on("error", (e) => errors.push(e));
+  const { window } = new JSDOM(read("index.html").replace(/<script[^>]*src[^>]*><\/script>/g, ""), { runScripts: "outside-only", url: "https://cold.test/" + hash, virtualConsole: talk });
+  let now = 0, frames = [], timers = [];
+  window.requestAnimationFrame = (f) => frames.push(f);
+  window.setTimeout = (f, ms = 0) => timers.push([now + ms, f]);
+  Object.defineProperty(window, "performance", { value: { now: () => now } });
+  Object.defineProperty(window.document, "hidden", { get: () => false });
+  window.matchMedia = () => ({ matches: false });
+  window.Path2D = class { constructor() { return pen(); } };
+  window.ResizeObserver = class { constructor(f) { this.f = f; } observe() { this.f(); } };
+  window.IntersectionObserver = class { observe() {} disconnect() {} };
+  window.fetch = async () => ({ ok: !!issues, json: async () => issues });
+  window.HTMLCanvasElement.prototype.getContext = () => pen();
+  window.HTMLElement.prototype.scrollIntoView = () => {};
+  Object.defineProperty(window.HTMLElement.prototype, "clientWidth", { get: () => 1280 });
+  Object.defineProperty(window.HTMLElement.prototype, "clientHeight", { get: () => 520 });
+  const dialog = window.HTMLDialogElement.prototype;
+  dialog.showModal = function () { this.setAttribute("open", ""); };
+  dialog.close = function () { this.removeAttribute("open"); this.dispatchEvent(new window.Event("close")); };
+  for (const [k, v] of Object.entries(kept)) window.localStorage.setItem("coldtrail." + k, JSON.stringify(v));
+  for (const name of SCRIPTS) window.eval(read(name + ".js"));
+
+  const $ = (s) => window.document.querySelector(s), text = (s) => $(s).textContent;
+  return {
+    window, $, text, errors,
+    click(s) { const n = typeof s === "string" ? $(s) : s; assert.ok(n && !n.disabled, `${s} can be pressed`); n.click(); },
+    submit(s) { $(s).dispatchEvent(new window.Event("submit", { cancelable: true, bubbles: true })); },
+    async pass(ms) {
+      for (const end = now + ms; now < end;) {
+        now += 50;
+        const due = timers.filter(([t]) => t <= now); timers = timers.filter(([t]) => t > now); due.forEach(([, f]) => f());
+        const round = frames; frames = []; round.forEach((f) => f(now));
+        await breathe();
+      }
+    },
+  };
+}
+const bird = (name) => `.place[data-id=${name}]`;
+const rest = (page, hours) => page.click([...page.window.document.querySelectorAll("#waits button")].find((b) => b.textContent === hours));
+async function finish(page) { while (!page.text("#route").startsWith("Game over")) rest(page, "12 hours"); await page.pass(1000); }
+
+test("the welcome stays until the terms are agreed to", () => {
+  const page = open(), up = () => page.$("#welcome").hasAttribute("open");
+  assert.ok(up() && !page.$("#agree").checked);
+  page.submit("#enter");
+  assert.ok(up()); assert.match(page.text("#agreeFirst"), /Tick the box/);
+  page.$("#welcome").close();   // a second Escape, in some browsers
+  assert.ok(up());
+  page.click("#agree"); page.submit("#enter");
+  assert.ok(!up()); assert.deepEqual(page.errors, []);
+  const agreed = JSON.parse(page.window.localStorage.getItem("coldtrail.terms"));
+  assert.ok(open({ kept: { terms: agreed } }).$("#agree").checked);
+  assert.ok(!open({ kept: { terms: "2020-01-01" } }).$("#agree").checked);
+});
+
+test("a game can be played to the end, compared, and picked up again", async () => {
+  const page = open();
+  page.click(bird("Heron")); page.submit("#move"); await page.pass(2500);
+  assert.match(page.text("#verdict"), /Slipped through|raised an eyebrow/);
+  assert.match(page.text(bird("Heron")), /4,000/);
+  await finish(page);
+  assert.ok(!page.$("#ending").hidden); assert.match(page.text("#versus"), /scripted thieves/);
+  assert.match(page.text("#daily"), /Done/);
+  const game = JSON.parse(new URL(page.$("#donate").href).searchParams.get("body").match(/```json\s([\s\S]*?)```/)[1]);
+  assert.equal(game.moves[0].join(), "send,Loot,Heron,4000");
+
+  page.click("#expert");
+  assert.equal(page.text("#watch"), "Stop watching");
+  page.click("#watch");
+  assert.ok(!page.$("#ending").hidden, "stopping brings the finished game back");
+  assert.deepEqual(page.errors, []);
+});
+
+test("a friend's link opens their game, and a damaged one is refused", () => {
+  const { ColdTrail: E, location } = open().window;
+  const game = E.replay(777, new E.Spike(), [["send", "Loot", "Wren", 4000], ["wait", 12], ["wait", 12], ["wait", 12], ["wait", 12]]);
+  assert.ok(location && game.over);
+  const link = "#heist=" + [(777).toString(36), "spike", "0", "LW" + (4000).toString(36) + "-w12-w12-w12-w12"].join(".");
+  assert.match(open({ hash: link }).text("#dareText"), /A friend got 0 crumbs past Spike/);
+  const damaged = open({ hash: link.replace(".0.", ".zz.") });
+  assert.ok(damaged.$("#dare").hidden); assert.match(damaged.text("#route"), /cut off/);
+});
+
+test("the players' board leaves out copies, near copies and hauls nobody made", async () => {
+  const page = open(), { ColdTrail: E } = page.window;
+  page.click(bird("Heron")); page.submit("#move"); await page.pass(2500);
+  const { seed, key } = JSON.parse(page.window.localStorage.getItem("coldtrail.today"));
+  const make = { spike: E.Spike, scorecard: E.Scorecard, flock: E.Flock, thicket: E.Thicket, rulebook: E.Rulebook }[key];
+  const top = [...E.thieves(seed, () => new make())].sort((a, b) => b.cashed - a.cashed)[0].moves;
+  const nudged = top.map((m) => m[0] === "send" && m[2] === "Exit" ? [...m.slice(0, 3), Math.max(1, m[3] - 1)] : [...m]);
+  const own = [["send", "Loot", "Wren", 2000], ["wait", 6]];   // then out, as soon as today's gate is open
+  while (!E.replay(seed, new make(), own).gateOpen()) own.push(["wait", 1]);
+  own.push(["send", "Wren", "Exit", 900]);
+  const post = (login, moves, more = {}) => ({ user: { login }, body: "```json\n" + JSON.stringify({ seed, detector: key, moves, ...more }) + "\n```" });
+  const issues = [post("late-copy", own.map((m) => m[0] === "send" ? [...m.slice(0, 3), m[3] + 1] : m)), post("honest", own, { cashed: 50000 }), post("nudger", nudged), post("copier", top), post("liar", [["send", "Loot", "Exit", 50000]]), post("odd", [["send", ["Loot"], "Wren", 9]])];
+  page.window.fetch = async () => ({ ok: true, json: async () => issues });
+  await finish(page); await page.pass(200);
+  const names = [...page.window.document.querySelectorAll("#players li span")].map((n) => n.textContent);
+  assert.deepEqual(names, ["honest"]);
+  assert.match(page.text("#players"), /900/);
+  assert.deepEqual(page.errors, []);
+});

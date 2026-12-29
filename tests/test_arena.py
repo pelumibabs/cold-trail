@@ -13,7 +13,7 @@ import pytest
 
 from coldtrail import Detector
 from coldtrail.__main__ import HELPERS, describe, month
-from coldtrail.bank import TACTICS, run
+from coldtrail.bank import TACTICS, Dice, run
 from coldtrail.booth import Booth
 from coldtrail.detector import DetectorError, ask, keys, load
 from coldtrail.ledger import SIGNALS, Account, Ledger
@@ -208,6 +208,24 @@ def test_the_tactics_come_in_a_new_order_every_month():
     assert all(sorted(o) == sorted(TACTICS) for o in orders) and len({*map(tuple, orders)}) > 5
 
 
+def test_what_a_detector_sees_does_not_lead_back_to_the_seed():
+    """Python's own dice do: trying every seed below a billion against one account's age used to find the month."""
+    ages = {tx["age_days"] for tx, _, _ in run(Open(), 5).log}
+    plain = random.Random(5)
+    rolls = [plain.random() for _ in range(5000)]
+    assert not ages & {low + (high - low) * r for low, high in ((5, 180), (180, 4000)) for r in rolls}
+    assert len({*fresh_months()}) == 40 and min(fresh_months()) > 2**64
+
+
+def test_the_dice_are_fair_and_repeatable():
+    dice = Dice("a month")
+    rolls = [dice.random() for _ in range(20_000)]
+    assert all(0 <= r < 1 for r in rolls) and [Dice("a month").random() for _ in range(2)] == rolls[:1] * 2
+    tenths = [sum(int(10 * r) == k for r in rolls) for k in range(10)]
+    assert all(1800 < n < 2200 for n in tenths) and len({dice.getrandbits(128) for _ in range(100)}) == 100
+    assert {dice.randrange(6) for _ in range(200)} == {*range(6)}
+
+
 def test_a_detector_that_memorised_the_public_months_is_caught():
     class Parrot(Open):
         known = {(tx["hour"], tx["sender"]) for seed in SEEDS[:2] for tx, is_fraud, _ in run(Open(), seed).log if is_fraud}
@@ -215,7 +233,7 @@ def test_a_detector_that_memorised_the_public_months_is_caught():
         def score(self, tx):
             return 0.9 if (tx["hour"], tx["sender"]) in self.known else 0.1
 
-    assert evaluate(Parrot, SEEDS[:2]).score == 100
+    assert evaluate(Parrot, SEEDS[:2]).score > 95  # a block leaves money for thefts it had never seen
     assert evaluate(Parrot, fresh_months()[:3]).score < 5
 
 

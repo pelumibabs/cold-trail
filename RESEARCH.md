@@ -52,8 +52,22 @@ So a high score here says little until you know how common fraud is and what a w
 
 They are worth knowing about if you build a benchmark of your own. Five lines that asked "has anyone else ever paid this account?" once scored 92. Later, one tactic turned out to pay on the exact hour, and the relay tactic gave itself away three times over: by the number of decimals in an account's usual amount, by gaps of exactly 20 hours, and by helper accounts that nobody had seen before. Then the calendar: the tactics always came in the same order and nine days of every month had almost no fraud, so knowing the date was worth up to 16 points. All of these are closed, and the tests check for them.
 
-The scoring itself has been rigged twice, both times by me, looking for holes. A disguised detector read the simulator's own variables and scored 100. After that was closed, another replaced Python's random number generator the moment its file was loaded, which turned every new month into one it already knew. It scored 99.9, passed every test, and could have changed its rivals' scores too. So a detector's file is now never loaded next to the simulator. It runs in a process of its own, one for each month, gets one transfer at a time and never sees the seed.
+The scoring itself has been rigged three times, each time by me, looking for holes. A disguised detector read the simulator's own variables and scored 100. After that was closed, another replaced Python's random number generator the moment its file was loaded, which turned every new month into one it already knew. It scored 99.9, passed every test, and could have changed its rivals' scores too. So a detector's file is now never loaded next to the simulator. It runs in a process of its own, one for each month, gets one transfer at a time and never sees the seed.
 
-The players' board had a hole as well: a game file could name the stash in a way that slipped past the rules and claim all 50,000. The page now refuses it.
+It could still have worked the seed out. New months were numbered below a billion, and Python's dice always fall the same way for the same number. The exact age of a few accounts was enough to tell when a guess was right, so a patient detector could have tried every number, replayed the month in its head and known every answer. I found the seed in all three months I tried, starting from a narrowed range; the full search would take about an hour and a half on one processor core. The months now use dice made from a hash, with 128-bit seeds. The tables above this section are from before that change, which left the bank itself as it was.
+
+The players' board had a hole as well: a game file could name the stash in a way that slipped past the rules and claim all 50,000. The page now refuses it, along with copies of someone else's game that change the amounts by a few crumbs.
 
 I wouldn't bet that the list is complete. If you find another, please [open an issue](https://github.com/pelumibabs/cold-trail/issues).
+
+## What this can't tell you
+
+- **Nothing here has met real payments.** The bank, its customers and its thieves are all made up by one person, who also wrote the detectors. The next honest test is data from somewhere else.
+- **The networks are tiny.** A result about 24 neurons says little about a large network, or about spiking hardware, where the cost of computing is the point.
+- **The thieves don't adapt.** At the bank they follow a script whatever the detector does. Only the game has thieves who learn.
+
+## Where this comes from
+
+- Simulated payments are used because banks rarely share real ones. [PaySim](https://www.msc-les.org/proceedings/emss/2016/EMSS2016_249.pdf) (Lopez-Rojas, Elmir and Axelsson, 2016) is the best-known example, built from the logs of a mobile money service. Cold Trail's bank isn't based on it, or on any real data.
+- `Murmur` is trained with a surrogate gradient, which stands in for the slope a spike doesn't have. [Neftci, Mostafa and Zenke (2019)](https://arxiv.org/abs/1901.09948) explain the method.
+- That boosted trees come out on top fits what others have found on tables of numbers: [Grinsztajn, Oyallon and Varoquaux (2022)](https://arxiv.org/abs/2207.08815).

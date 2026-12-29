@@ -165,9 +165,9 @@ def test_no_single_number_gives_the_fraud_away():
             hour, sender, payee, amount = tx["hour"], tx["sender"], tx["payee"], tx["amount"]
             before, pair = last.get((sender, payee), -999), (sender, payee)
             rows.append({
-                "exact hour": hour % 1 == 0, "exact gap": round(hour - before, 6) % 1 == 0 and before > -999,
+                "exact hour": float(hour).is_integer(), "exact gap": round(float(hour - before), 6).is_integer() and before > -999,
                 "decimals in usual": len(repr(tx["usual"]).split(".")[1]) > 2, "decimals in amount": len(repr(amount).split(".")[1]) > 2,
-                "whole amount": amount % 1 == 0, "passed on to the cent": came.get(sender) == amount,
+                "whole amount": float(amount).is_integer(), "passed on to the cent": came.get(sender) == amount,
                 "balance is the usual": round(tx["balance"] - tx["usual"], 2) in (0, came.get(sender)),
                 "shows up late": hour - first.get(sender, hour) < 24 and hour > 200,
             })

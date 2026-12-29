@@ -211,7 +211,8 @@
     const parts = Object.keys(w).map((k) => [w[k] * s[k], SIGNALS[k][0]]);
     if (alone) parts.push([alone, "hardly anyone else pays that account"]);
     if (prior) parts.push([prior, "the trail was still warm from earlier transfers"]);
-    return parts.sort((a, b) => b[0] - a[0]).filter(([v]) => v > 0.12).slice(0, 2).map(([, text]) => text);
+    parts.sort((a, b) => b[0] - a[0]);
+    return parts.filter(([v]) => v > 0.12).slice(0, 2).map(([, text]) => text);
   }
 
   // For the trees: how far the vote falls when a group of numbers is set back to something ordinary.

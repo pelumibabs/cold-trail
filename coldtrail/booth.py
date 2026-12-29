@@ -1,7 +1,8 @@
-"""Scores a detector in a process of its own, so the simulator that knows the answers isn't in reach.
+"""Runs a detector in a process of its own, so nothing it does can reach the simulator that knows the answers.
 
 The booth gets one line of JSON for each transfer and answers with a number. It never sees the seed,
-the campaigns or the other months, and every month gets a new booth.
+the campaigns or the other months, and every month gets a new booth. The detector's file is not even
+imported on this side: one that swapped `random.Random` for its own dice once scored 99.9.
 """
 
 from __future__ import annotations
@@ -32,8 +33,7 @@ class Booth(Detector):
         except (BrokenPipeError, OSError) as e:
             raise DetectorError(f"{self.name} stopped in the middle of a month") from e
 
-    def score(self, tx: dict) -> float:
-        self._say("score", tx)
+    def _hear(self):
         try:
             answer = json.loads(self.process.stdout.readline())
         except json.JSONDecodeError as e:
@@ -41,6 +41,16 @@ class Booth(Detector):
         if isinstance(answer, str):
             raise DetectorError(answer)
         return answer
+
+    def card(self) -> dict[str, str]:
+        """The detector's name, author and first line of its docstring."""
+        self._say("card", None)
+        name, author, about = self._hear()
+        return {"name": name, "author": author, "about": about}
+
+    def score(self, tx: dict) -> float:
+        self._say("score", tx)
+        return self._hear()
 
     def learn(self, tx: dict, is_fraud: bool) -> None:
         self._say("learn", tx, is_fraud)
@@ -56,13 +66,17 @@ class Booth(Detector):
 def serve() -> None:
     """The other side: load one detector and answer until the line goes quiet."""
     out, sys.stdout = sys.stdout, sys.stderr  # a detector that prints must not talk over the answers
+    say = lambda x: print(json.dumps(x), file=out, flush=True)
     try:
-        detector = load(sys.argv[1])()
+        cls = load(sys.argv[1])
+        detector = cls()
         for line in sys.stdin:
             kind, tx, *truth = json.loads(line)
             if kind == "learn":
                 detector.learn(tx, *truth)
+            elif kind == "card":
+                say([str(cls.name), str(cls.author), (cls.__doc__ or "").strip().split("\n")[0]])
             else:
-                print(json.dumps(ask(detector, tx)), file=out, flush=True)
+                say(ask(detector, tx))
     except Exception as e:  # the message goes to the arena, which stops the month
-        print(json.dumps(str(e) if isinstance(e, DetectorError) else f"{sys.argv[1]} crashed: {e!r}"), file=out, flush=True)
+        say(str(e) if isinstance(e, DetectorError) else f"{sys.argv[1]} crashed: {e!r}")

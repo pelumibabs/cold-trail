@@ -71,6 +71,7 @@
   let mode = "free";    // "daily", "friend" or "free"
   let friend = null;    // the game in a friend's link
   let hauls = [];       // what each scripted thief gets out of this field
+  let thieves = [];     // and the games they played
   let marks = [];       // crumbs needed for one, two and three feathers. The last one is par.
 
   const TITLES = { Loot: "The stash", Exit: "Way out" };
@@ -189,7 +190,7 @@
   function drawClock() {
     const h = game.hour % 24, left = game.endHour - game.hour;
     say($("clock"), `Day ${Math.floor(game.hour / 24) + 1}, ${C.clock(h)}. ${left} hour${left === 1 ? "" : "s"} left.${h < 6 && left ? " Night transfers look odd." : ""}`);
-    say($("gate"), game.gateOpen() ? `The gate shuts at ${C.clock(game.shuts)} every day, for ${game.shutFor} hours.` : `The gate is shut until ${C.clock(game.shuts + game.shutFor)}. Load up while you wait.`);
+    say($("gate"), game.over ? "" : game.gateOpen() ? `The gate shuts at ${C.clock(game.shuts)} every day, for ${game.shutFor} hours.` : `The gate is shut until ${C.clock(game.shuts + game.shutFor)}. Load up while you wait.`);
     say($("cashed"), num(shown.cashed));
     drawGoals();
     const warm = game.trail.reduce((m, t, i) => run && i === game.trail.length - 1 ? m : Math.max(m, danger(t.score) * Math.exp(-Math.max(0, game.hour - t.hour - 1) / 10)), 0);
@@ -278,6 +279,7 @@
       : marks.length ? `${COUNT[won]}. ${beaten()} ${won < 3 ? `The ${["first", "second", "third"][won]} feather was ${num(marks[won] - game.cashed)} away.` : "The owl is furious."}` : "");
     const s = results(), now = new Date(), left = Math.ceil((new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1) - now) / 6e4);
     $("tomorrow").hidden = !daily;
+    $("expert").hidden = !marks.length;
     say($("tomorrow"), `Heist No. ${today().n} done. ${s.streak > 1 ? `${s.streak} days in a row. ` : ""}The next one opens in ${left >= 60 ? `${Math.floor(left / 60)} h ` : ""}${left % 60} min.`);
     $("lesson").style.whiteSpace = "";
     say($("lesson"), (worst ? `First frozen: ${title(worst.sender)}, sending ${num(worst.amount)}. Why: ${(worst.why || reasons(worst)).join(", and ")}.` : game.hour >= game.endHour ? "Nobody got frozen, but the clock ran out." : "Nobody got frozen. A clean trail.") + ` Your best against ${foe.name}: ${num(best)}.`);
@@ -289,7 +291,8 @@
   }
 
   /* Everyone who posted a game on this field. A posted game is a GitHub issue with the moves in it, and
-     each one is played again here before it counts, so nobody can post a haul they didn't make. */
+     each one is played again here before it counts, so its moves really do get that much out. Copies of an
+     earlier post or of a scripted thief are left out. Nothing here can tell who thought of the moves. */
   const REPLAYS = 60;
   let asked = "";
   function posted(issue) {
@@ -298,7 +301,8 @@
     try {
       const g = JSON.parse(text);
       if (g.seed !== game.seed || g.detector !== foe.key || !Array.isArray(g.moves) || g.moves.length > 200) return null;
-      return { who: String(issue.user.login), cashed: E.replay(g.seed, foe.make(), g.moves).cashed };
+      const played = E.replay(g.seed, foe.make(), g.moves);
+      return { who: String(issue.user.login), cashed: played.cashed, moves: JSON.stringify(played.moves) };
     } catch { return null; }
   }
   async function showPlayers() {
@@ -313,8 +317,13 @@
       issues = await answer.json();
     } catch { return; } // offline, or GitHub has had enough of us: the game doesn't need it
     if (asked !== field || !Array.isArray(issues)) return;
-    const best = new Map();
-    for (const p of issues.filter((i) => typeof i.body === "string" && i.body.includes(`"seed":${game.seed},`)).slice(0, REPLAYS).map(posted)) if (p) best.set(p.who, Math.max(p.cashed, best.get(p.who) || 0));
+    const best = new Map(), known = new Set(thieves.map((g) => JSON.stringify(g.moves)));
+    for (const issue of issues.filter((i) => typeof i.body === "string" && i.body.includes(`"seed":${game.seed},`)).reverse().slice(0, REPLAYS)) {
+      const p = posted(issue);
+      if (!p || known.has(p.moves)) continue;
+      known.add(p.moves);
+      best.set(p.who, Math.max(p.cashed, best.get(p.who) || 0));
+    }
     const rows = [...best].map(([who, cashed]) => ({ who, cashed })).sort((a, b) => b.cashed - a.cashed);
     const ahead = rows.filter((p) => p.cashed > game.cashed).length;
     box.replaceChildren(
@@ -419,7 +428,7 @@
   }
 
   function begin(seed, level = foe, how = "free") {
-    if (!marks.length || !game || game.seed !== seed || foe !== level) { hauls = E.hauls(seed, level.make); marks = E.marks(Math.round(Math.max(...hauls) / 100) * 100); }
+    if (!marks.length || !game || game.seed !== seed || foe !== level) { thieves = E.thieves(seed, level.make); hauls = thieves.map((g) => g.cashed); marks = E.marks(Math.round(Math.max(...hauls) / 100) * 100); }
     mode = how; if (how !== "friend") friend = null;
     foe = level; from = "Loot"; to = null; last = null; run = null; walked = null;
     game = new E.Game(seed, foe.make()); shown = snapshot();
@@ -508,6 +517,10 @@
     $("sight").setAttribute("aria-pressed", !!fx.sightTo); say($("sight"), fx.sightTo ? "Back to daylight" : "See what the owl sees"); refresh();
   };
   $("daily").onclick = () => { stopWatching(); if (doneToday()) say($("route"), `Today's heist is done. Come back tomorrow, or practise against any owl.`); else playToday(); };
+  $("expert").onclick = () => {
+    const top = thieves.reduce((a, b) => (b.cashed > a.cashed ? b : a));
+    watchHeist({ seed: game.seed, level: foe, moves: top.moves }).catch(console.error);
+  };
   $("dareWatch").onclick = () => watchHeist(friend);
   $("darePlay").onclick = () => { watching = 0; playFriend(); $("play").scrollIntoView({ behavior: calm.matches ? "auto" : "smooth" }); };
   $("again").onclick = () => { begin(game.seed, foe, mode === "friend" ? "friend" : "free"); save(); $("play").scrollIntoView(); };

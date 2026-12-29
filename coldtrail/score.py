@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import asdict, dataclass
+from math import sqrt
 from random import SystemRandom
 from statistics import mean, stdev
 
@@ -12,7 +13,7 @@ from .booth import Booth
 from .detector import BLOCK_AT, Detector
 
 SEEDS = (11, 22, 33, 44, 55, 66, 77, 88)
-FRESH = 20  # how many new months to draw, to catch detectors tuned to the eight public ones
+FRESH = 40  # how many new months the ranking is played on
 RARE = range(7_000, 7_020)  # months with one campaign a week in place of eight
 FRICTION = 1000  # blocking 1% of good transfers costs 10 points
 
@@ -20,7 +21,7 @@ FRICTION = 1000  # blocking 1% of good transfers costs 10 points
 @dataclass
 class Score:
     score: float
-    spread: float
+    error: float  # the standard error of the score
     saved: float
     false_blocks: float
     by_tactic: dict[str, float]
@@ -48,7 +49,7 @@ def _summary(months: list[dict]) -> Score:
     avg = lambda k: mean(m[k] for m in months)
     return Score(
         score=round(avg("score"), 1),
-        spread=round(stdev(m["score"] for m in months), 1) if len(months) > 1 else 0.0,
+        error=round(stdev(m["score"] for m in months) / sqrt(len(months)), 1) if len(months) > 1 else 0.0,
         saved=round(avg("saved"), 4),
         false_blocks=round(avg("false"), 4),
         by_tactic={t: round(avg(t), 4) for t in TACTICS},
@@ -70,10 +71,10 @@ def _official(job: tuple) -> dict:
 
 
 def referee(key: str, fresh: list[int]) -> dict:
-    """The scores that count: every month in a process of its own, away from the simulator."""
+    """The scores that count, on months nobody had seen. Every month gets a process of its own, away from the simulator."""
     jobs = [(key, s, False) for s in (*SEEDS, *fresh)] + [(key, s, True) for s in RARE]
     with ProcessPoolExecutor() as pool:
         got = list(pool.map(_official, jobs))
     public, new, rare = got[:len(SEEDS)], got[len(SEEDS):-len(RARE)], got[-len(RARE):]
-    return {**_summary(public).as_dict(), "fresh": _summary(new).score,
+    return {**_summary(new).as_dict(), "public": _summary(public).score,
             "right_when_rare": round(sum(m["right"] for m in rare) / max(1, sum(m["blocks"] for m in rare)), 4)}

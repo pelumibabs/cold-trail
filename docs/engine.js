@@ -165,7 +165,9 @@
     // Why a transfer can't be made, in words, or "" if it can.
     problem(sender, payee, amount) {
       if (this.over) return "The game is over.";
-      if (!this.accounts[sender] || (payee !== EXIT && !this.accounts[payee])) return "No such account.";
+      // Moves can come from a stranger's posted game, so a name must be text and one of ours. ["Loot"] once passed for "Loot".
+      const known = (id) => typeof id === "string" && Object.hasOwn(this.accounts, id);
+      if (!known(sender) || (payee !== EXIT && !known(payee))) return "No such account.";
       if (sender === payee) return "Pick two different accounts.";
       if (sender === VAULT && payee === EXIT) return "The exit is watched. Go through another account first.";
       if (this.locked.has(sender) || this.locked.has(payee)) return "That account is frozen.";
@@ -233,7 +235,7 @@
       part[kind] = Math.min(1, part[kind] * (score > high ? 0.75 : score < low ? 1.25 : 1));
       if (rest && !g.over && g.endHour - g.hour > 6 && score > low) g.wait(score > high ? rest : 1);
     }
-    return g.cashed;
+    return g;
   }
 
   // A creature of habit: it sends the same sum every time, sleeps at night, and rests after a warm transfer.
@@ -252,23 +254,24 @@
       const { score } = g.send(from, to, Math.min(holds(from), g.room(to), carry ? out : sum));
       if (!g.over && score > 0.2) g.wait(rest);
     }
-    return g.cashed;
+    return g;
   }
 
-  // What 84 scripted thieves get out of a field: 48 who feel their way, from timid to reckless, and 36 creatures of habit.
-  function hauls(seed, make) {
+  // The games of 84 scripted thieves on one field: 48 who feel their way, from timid to reckless, and 36 creatures of habit.
+  function thieves(seed, make) {
     const all = [];
     for (const start of [0.05, 0.1, 0.18, 0.3]) for (const [low, high] of [[0.15, 0.3], [0.3, 0.42], [0.4, 0.47]]) for (const rest of [0, 1, 3, 6]) all.push(thief(seed, make(), start, low, high, rest));
     for (const sum of [5000, 7500, 11000]) for (const out of [2300, 3000, 6000, 9000]) for (const rest of [1, 3, 6]) all.push(habit(seed, make(), sum, out, rest));
     return all;
   }
+  const hauls = (seed, make) => thieves(seed, make).map((g) => g.cashed);
   // Par is the best of them.
   const par = (seed, make) => Math.round(Math.max(...hauls(seed, make)) / 100) * 100;
 
   // Three feathers to aim for on every field. The third is par, so a thief who sees only what a player sees has done it.
   const marks = (p) => [0.3, 0.65, 1].map((x) => Math.round(p * x / 100) * 100);
 
-  const api = { Game, replay, follow, marks, FIRST_SHARE, Rulebook, Scorecard, Spike, Flock, Thicket, hauls, par, rng, LOOT, HOURS, START_HOUR, BLOCK_AT, WAITS, NAMES, EXIT, VAULT };
+  const api = { Game, replay, follow, marks, FIRST_SHARE, Rulebook, Scorecard, Spike, Flock, Thicket, thieves, hauls, par, rng, LOOT, HOURS, START_HOUR, BLOCK_AT, WAITS, NAMES, EXIT, VAULT };
   root.ColdTrail = api;
   if (typeof module !== "undefined") module.exports = api;
 })(globalThis);

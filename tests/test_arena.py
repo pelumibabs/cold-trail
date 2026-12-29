@@ -1,8 +1,8 @@
 import ast
 import importlib
-import inspect
 import json
 import math
+import random
 import subprocess
 import sys
 from pathlib import Path
@@ -11,12 +11,15 @@ from types import ModuleType
 import pytest
 
 from coldtrail import Detector
-from coldtrail.__main__ import HELPERS, month
+from coldtrail.__main__ import HELPERS, describe, month
 from coldtrail.bank import TACTICS, run
 from coldtrail.booth import Booth
-from coldtrail.detector import DetectorError, ask, keys, load, load_all
+from coldtrail.detector import DetectorError, ask, keys, load
 from coldtrail.ledger import SIGNALS, Account, Ledger
 from coldtrail.score import SEEDS, evaluate, fresh_months
+
+
+DETECTORS = Path(importlib.import_module("coldtrail.detectors").__path__[0])
 
 
 class Open(Detector):
@@ -107,16 +110,16 @@ def test_crash_is_a_named_error():
         ask(d, {"signals": {}})
 
 
-@pytest.mark.parametrize("key", load_all())
+@pytest.mark.parametrize("key", keys())
 def test_every_detector_plays_a_full_month(key):
-    cls = load_all()[key]
-    assert cls.name != "Unnamed" and cls.author != "anonymous" and cls.__doc__
-    assert run(cls(), 7).legit > 1000
+    with Booth(key) as booth:
+        card = booth.card()
+        assert card["name"] != "Unnamed" and card["author"] != "anonymous" and card["about"]
+        assert run(booth, 7).legit > 1000
 
 
 def test_the_month_chart_holds_every_transfer():
-    cls = load_all()["spike"]
-    packed, log = month(cls), run(cls(), SEEDS[0]).log
+    packed, log = month("spike"), run(load("spike")(), SEEDS[0]).log
     marks = [ord(c) - 35 for c in packed["dots"]]
     assert [m >= 28 for m in marks[1::2]] == [s >= 0.5 for _, _, s in log]
     assert sum(marks[::2]) == int(log[-1][0]["hour"] * 4)
@@ -229,8 +232,10 @@ def leads_out(module, name):
 
 def peeks(source):
     """What a detector's code reaches for that it shouldn't: files, the network, or the simulator holding the answers."""
-    tree, found, modules = ast.parse(source), [], {}
+    tree, found, modules, borrowed = ast.parse(source), [], {}, set()
     for n in ast.walk(tree):
+        if isinstance(n, ast.Import | ast.ImportFrom):
+            borrowed |= {(a.asname or a.name).split(".")[0] for a in n.names}
         if isinstance(n, ast.Import):
             found += [a.name for a in n.names if a.name not in ALLOWED]
             modules |= {a.asname or a.name: a.name for a in n.names if a.name in PYTHON}
@@ -248,19 +253,20 @@ def peeks(source):
             own = owner == "self" and not n.attr.startswith("__") or n.attr == "__init__"
             if n.attr.startswith("_") and not own or n.attr in FRAMES:
                 found.append(n.attr)
-            elif owner in modules and leads_out(modules[owner], n.attr):
-                found.append(n.attr)
+            elif owner in modules and leads_out(modules[owner], n.attr) or owner in borrowed and not isinstance(n.ctx, ast.Load):
+                found.append(n.attr)  # `random.Random = Mine` would load everyone's dice
     return found
 
 
-@pytest.mark.parametrize("key", load_all())
+@pytest.mark.parametrize("key", keys())
 def test_detectors_only_use_what_they_are_given(key):
-    assert not peeks(inspect.getsource(inspect.getmodule(load_all()[key])))
+    assert not peeks((DETECTORS / f"{key}.py").read_text(encoding="utf-8"))
 
 
 @pytest.mark.parametrize("trick", [
     "import sys", "from coldtrail.bank import run", "from coldtrail import bank", "from . import thicket", "open('x')", "f.__globals__",
     "import random\nrandom._os.sys", "import statistics as s\ns.sys", "from statistics import sys", "from random import _os", "import statistics\n[statistics][0].sys", "(i for i in x).gi_frame.f_back",
+    "import random\nrandom.Random = Mine", "from coldtrail import Detector\nDetector.score = f", "import heapq as h\ndel h.heappop",
 ])
 def test_a_detector_that_peeks_is_refused(trick):
     assert peeks(trick)
@@ -283,7 +289,7 @@ class Spy(Detector):
             frame = frame.f_back
         return 1.0 if "coldtrail.bank" in sys.modules or "coldtrail.score" in sys.modules else 0.0
 """
-    file = Path(importlib.import_module("coldtrail.detectors").__path__[0]) / "zz_spy.py"
+    file = DETECTORS / "zz_spy.py"
     file.write_text(spy)
     try:
         with Booth("zz_spy") as booth:
@@ -292,6 +298,40 @@ class Spy(Detector):
         assert run(load("zz_spy")(), 3).log[0][2] == 1  # the same spy, let loose next to the simulator
     finally:
         file.unlink()
+
+
+def test_a_detector_cannot_swap_the_dice():
+    """One replaced random.Random when its file was loaded, so every month became one it knew. It scored 99.9."""
+    loaded = """
+import random
+from coldtrail import Detector
+
+class Same(random.Random):
+    def __init__(self, seed=None):
+        super().__init__(11)
+
+random.Random = Same
+
+class Dice(Detector):
+    \"\"\"Plays with its own dice.\"\"\"
+    name, author = "Dice", "someone"
+
+    def score(self, tx):
+        return 0.0
+"""
+    before, file = random.Random, DETECTORS / "zz_dice.py"
+    file.write_text(loaded)
+    try:
+        assert describe("zz_dice", [5])["name"] == "Dice" and month("zz_dice")["order"] == run(Open(), SEEDS[0]).order
+        assert random.Random is before and "coldtrail.detectors.zz_dice" not in sys.modules
+    finally:
+        file.unlink()
+
+
+def test_the_arena_never_imports_a_detector():
+    code = "import sys, coldtrail.__main__, coldtrail.dataset as d; d.check(sys.argv[1]); print([m for m in sys.modules if m.startswith('coldtrail.detectors.')])"
+    game = json.dumps({"seed": 1, "detector": "spike", "moves": [["wait", 1]], "cashed": 0})
+    assert subprocess.run([sys.executable, "-c", code, game], capture_output=True, text=True, check=True).stdout.strip() == "[]"
 
 
 def test_the_booth_gives_the_same_scores():

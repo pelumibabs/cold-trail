@@ -5,7 +5,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from .detector import load_all
+from .booth import Booth
+from .detector import keys
 from .game import Game, IllegalMove, replay
 
 FILE = Path(__file__).resolve().parents[1] / "data" / "games.jsonl"
@@ -25,10 +26,10 @@ def check(text: str) -> dict:
     seed, name, moves = g["seed"], g["detector"], g["moves"]
     if type(seed) is not int or not 0 <= seed < 2**32 or not isinstance(moves, list) or len(moves) > MAX_MOVES:
         raise IllegalMove("Seed or moves are out of range.")
-    known = load_all()
-    if not isinstance(name, str) or name not in known:
+    if not isinstance(name, str) or name not in keys():
         raise IllegalMove(f"Unknown detector: {name!r}")
-    played: Game = replay(seed, moves, known[name]())
+    with Booth(name) as booth:
+        played: Game = replay(seed, moves, booth)
     if played.cashed != g["cashed"]:
         raise IllegalMove(f"Replay cashed {played.cashed}, the file says {g['cashed']!r}.")
     return {"seed": seed, "detector": name, "moves": moves, "cashed": played.cashed}

@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from coldtrail import dataset
-from coldtrail.detector import load_all
+from coldtrail.detector import load
 from coldtrail.game import EXIT, LOOT, NAMES, VAULT, Game, IllegalMove, replay
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -15,7 +15,7 @@ BUILT_IN = {"rulebook": "Rulebook", "scorecard": "Scorecard", "spike": "Spike", 
 
 
 def random_game(seed, key, rng):
-    g, moves = Game(seed, load_all()[key]()), []
+    g, moves = Game(seed, load(key)()), []
     while not g.over and len(moves) < 60:
         if rng.random() < 0.35:
             m = ["wait", rng.choice([1, 3, 6, 12])]
@@ -66,14 +66,14 @@ def test_browser_and_python_play_the_same_game():
     ("Loot", "Wren", 2.5), ("Wren", "Exit", 1), ("Loot", "Nobody", 5), ("Nobody", "Wren", 5),
 ])
 def test_illegal_transfers_change_nothing(move):
-    g = Game(1, load_all()["rulebook"]())
+    g = Game(1, load("rulebook")())
     with pytest.raises(IllegalMove):
         g.send(*move)
     assert g.hour == 9 and not g.trail and g.ledger.accounts["Loot"].balance == LOOT
 
 
 def test_a_blocked_account_is_frozen_with_its_money():
-    d = load_all()["rulebook"]()
+    d = load("rulebook")()
     d.score = lambda tx: 0.9
     g = Game(1, d)
     assert g.send("Loot", "Wren", 500)["blocked"]
@@ -81,18 +81,18 @@ def test_a_blocked_account_is_frozen_with_its_money():
 
 
 def test_the_clock_ends_the_game():
-    g = Game(1, load_all()["rulebook"]())
+    g = Game(1, load("rulebook")())
     for _ in range(4):
         g.wait(12)
     assert g.over and g.hour == g.end_hour
 
 
 def test_birds_have_limits_and_the_gate_has_hours():
-    g = Game(1, load_all()["rulebook"]())
+    g = Game(1, load("rulebook")())
     small = min(NAMES, key=g.limit.get)
     with pytest.raises(IllegalMove, match="carry"):
         g.send("Loot", small, g.limit[small] + 1)
-    fields = [Game(s, load_all()["rulebook"]()) for s in range(300)]
+    fields = [Game(s, load("rulebook")()) for s in range(300)]
     assert len({(*g.limit.values(), g.shuts, g.shut_for) for g in fields}) == 300
     for g in fields[:20]:
         g.send("Loot", "Wren", 100)
@@ -139,7 +139,7 @@ def test_donated_games_are_replayed(tmp_path):
 
 def test_replay_matches():
     game, g = random_game(12, "scorecard", random.Random(4))
-    assert replay(12, game["moves"], load_all()["scorecard"]()).trail == g.trail
+    assert replay(12, game["moves"], load("scorecard")()).trail == g.trail
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="needs Node.js")
@@ -159,7 +159,7 @@ def test_every_field_has_three_feathers_worth_playing_for():
 def test_the_recorded_heist_plays_out_as_shown():
     text = (ROOT / "docs/app.js").read_text(encoding="utf-8")
     heist = json.loads(text.split("const HEIST = ")[1].split(";\n")[0])
-    g = replay(heist["seed"], heist["moves"], load_all()[heist["detector"]]())
+    g = replay(heist["seed"], heist["moves"], load(heist["detector"])())
     assert g.cashed == heist["cashed"] and g.trail[-1]["blocked"]
 
 
@@ -183,7 +183,9 @@ def test_the_browser_replays_a_posted_game_and_refuses_a_made_up_one():
       const E = require(process.argv[1]), good = JSON.parse(process.argv[2]);
       const play = (moves) => { try { return E.replay(good.seed, new E.Spike(), moves).cashed; } catch { return "refused"; } };
       console.log(JSON.stringify([play(good.moves), ...[[["constructor"]], [["wait", 2]], [["send", "Loot", "Exit", 5]], [["send", "Loot", "Wren", 1e9]],
-        [["send", "Loot", "Wren", "5"]], [["__proto__", 1]], ["wait"], [null], [["wait", 1, 1]]].map(play)]));"""
+        [["send", "Loot", "Wren", "5"]], [["__proto__", 1]], ["wait"], [null], [["wait", 1, 1]],
+        [["send", ["Loot"], "Exit", 5]], [["send", "Loot", ["Wren"], 5]], [["send", "Loot", "__proto__", 5]], [["send", "constructor", "Exit", 5]], [["wait", [1]]]].map(play),
+        "balance" in {}]));"""
     game, _ = random_game(9, "spike", random.Random(2))
     out = subprocess.run(["node", "-e", script, str(ROOT / "docs/engine.js"), json.dumps(game)], capture_output=True, text=True, check=True).stdout
-    assert json.loads(out) == [game["cashed"], *["refused"] * 9]
+    assert json.loads(out) == [game["cashed"], *["refused"] * 14, False]

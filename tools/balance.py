@@ -15,7 +15,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from coldtrail.detector import load_all  # noqa: E402
+from coldtrail.detector import keys, load  # noqa: E402
 from coldtrail.game import EXIT, NAMES, VAULT, Game, IllegalMove  # noqa: E402
 
 FIELDS, OTHERS, SECONDS = range(1, 7), range(100, 200), 8
@@ -24,7 +24,7 @@ FIELDS, OTHERS, SECONDS = range(1, 7), range(100, 200), 8
 def search(job):
     """Play random sensible games on one field, peeking at the score of every move, and keep the best."""
     key, seed = job
-    cls, rng, best = load_all()[key], random.Random(seed), (0, [])
+    cls, rng, best = load(key), random.Random(seed), (0, [])
     stop = time.time() + SECONDS
     while time.time() < stop:
         g, moves = Game(seed, cls()), []
@@ -51,7 +51,7 @@ def search(job):
 
 def copied(key, seed, moves):
     """What the same moves get on another field. Moves that don't fit there are skipped."""
-    g = Game(seed, load_all()[key]())
+    g = Game(seed, load(key)())
     for name, *args in moves:
         try:
             getattr(g, name)(*args)
@@ -61,7 +61,7 @@ def copied(key, seed, moves):
 
 
 if __name__ == "__main__":
-    detectors = list(load_all())
+    detectors = keys()
     with ProcessPoolExecutor() as pool:
         found = list(pool.map(search, [(k, s) for k in detectors for s in FIELDS]))
     for i, key in enumerate(detectors):

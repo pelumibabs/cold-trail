@@ -56,8 +56,3 @@ def load(key: str) -> type[Detector]:
     if len(own) != 1:
         raise DetectorError(f"detectors/{key}.py must define exactly one Detector, found {len(own)}")
     return own[0]
-
-
-def load_all() -> dict[str, type[Detector]]:
-    """Every detector, keyed by file name."""
-    return {key: load(key) for key in keys()}

@@ -39,11 +39,14 @@
   </div>
   <canvas id="trace" role="img" aria-label=""></canvas>
 
-  <div class="levels"><p>Who is watching?</p><div role="group" aria-label="Choose the detector you play against" id="opponents"></div><button type="button" id="watch">Watch a heist</button></div>
+  <div id="dare" hidden><p id="dareText"></p><button type="button" id="dareWatch">Watch how</button><button type="button" id="darePlay" class="go">Beat it</button></div>
+  <button type="button" id="daily" aria-pressed="false"><b></b><span></span></button>
+  <div class="levels"><p>Or practise against</p><div role="group" aria-label="Choose the detector you play against" id="opponents"></div><button type="button" id="watch">Watch a heist</button></div>
 
   <div class="desk">
     <div class="tally">
       <p><output id="cashed">0</output><span>of 50,000 crumbs out</span></p>
+      <p class="par"><i id="bar"></i><span id="par"></span></p>
       <p id="clock"></p>
     </div>
     <form class="move" id="move">
@@ -65,13 +68,15 @@
   <canvas id="poster" width="1200" height="630" role="img" aria-label="Your trail, seen as heat"></canvas>
   <div>
     <h2 id="result" tabindex="-1"></h2>
+    <p id="versus"></p>
     <p id="lesson"></p>
     <div class="acts">
-      <button type="button" id="copy" class="go">Copy result</button>
+      <button type="button" id="copy" class="go">Challenge a friend</button>
       <button type="button" id="picture">Save picture</button>
       <button type="button" id="again">Try this field again</button>
       <button type="button" id="fresh">New field</button>
     </div>
+    <p id="tomorrow"></p>
     <p class="fine" id="donateNote"><a id="donate">Donate this game</a> to the open dataset. It opens a GitHub issue with your moves filled in. The issue is public and shows your GitHub name. Only the moves go into the dataset, free for anyone to use (CC0).</p>
   </div>
 </section>
@@ -87,7 +92,7 @@
 <section id="compete" aria-labelledby="compete-title">
   <div>
     <h2 id="compete-title">Write an owl of your own</h2>
-    <p>A detector is one Python file. It sees each transfer with seven signals and returns how suspicious it looks. Open a pull request, and once it's merged other people can play against yours here.</p>
+    <p>A detector is one Python file. It sees each transfer with seven signals and returns how suspicious it looks. The one to beat is Flock, a small network of spiking neurons. Open a pull request, and once it's merged other people can play against yours here.</p>
     <p><a class="btn go" data-repo="/blob/main/CONTRIBUTING.md">Enter a detector</a> <a class="btn" data-repo="/fork">Fork the repo</a></p>
   </div>
 <pre tabindex="0"><code>from coldtrail import Detector

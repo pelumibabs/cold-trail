@@ -21,7 +21,7 @@ from .score import SEEDS, evaluate
 
 ROOT = Path(__file__).resolve().parents[1]
 START, END = "<!-- leaderboard -->", "<!-- /leaderboard -->"
-IN_JAVASCRIPT = ("rulebook", "scorecard", "spike")
+IN_JAVASCRIPT = ("rulebook", "scorecard", "spike", "flock")
 
 pct = lambda x, d=0: f"{100 * x:.{d}f}%"
 

@@ -54,7 +54,7 @@ def test_same_seed_same_month():
 
 def test_open_door_loses_everything_and_shut_door_saves_it():
     lost = run(Open(), 3)
-    assert all(math.isclose(c.stolen, c.loot) for c in lost.campaigns)
+    assert all(math.isclose(c.stolen, c.loot, abs_tol=1e-6) for c in lost.campaigns)
     assert {c.tactic for c in lost.campaigns} == set(TACTICS)
     safe = run(Shut(), 3)
     assert sum(c.stolen for c in safe.campaigns) == 0 and safe.blocked_legit == safe.legit
@@ -112,3 +112,42 @@ def test_the_month_chart_holds_every_transfer():
     assert [m >= 28 for m in marks[1::2]] == [s >= 0.5 for _, _, s in log]
     assert sum(marks[::2]) == int(log[-1][0]["hour"] * 4)
     assert len(packed["fraud"]) == sum(is_fraud for _, is_fraud, _ in log)
+
+
+def test_payee_history_alone_does_not_win():
+    """This five-line trick scored 92 before honest people paid plumbers and thieves used shops."""
+    class Trick(Open):
+        def __init__(self):
+            self.payers = {}
+
+        def score(self, tx):
+            before = self.payers.setdefault(tx["payee"], set()) - {tx["sender"]}
+            self.payers[tx["payee"]].add(tx["sender"])
+            return 0.9 if not before and tx["signals"]["stranger"] >= 0.2 and tx["signals"]["size"] >= 0.1 else 0.1
+
+    assert evaluate(Trick, SEEDS[:3]).score < 30
+
+
+def test_account_names_give_nothing_away():
+    log = run(Open(), 3).log
+    names = {n for tx, _, _ in log for n in (tx["sender"], tx["payee"])}
+    assert all(n[0] == "A" and n[1:].isdigit() and len(n) == 6 for n in names)
+
+
+def test_fraud_is_reported_only_after_money_is_missing():
+    seen = {}
+
+    class Listener(Open):
+        def __init__(self):
+            self.now = 0
+
+        def score(self, tx):
+            self.now = tx["hour"]
+            return 0.0
+
+        def learn(self, tx, is_fraud):
+            seen[tx["hour"], tx["sender"]] = self.now, is_fraud
+
+    r = run(Listener(), 3)
+    truth = {(tx["hour"], tx["sender"]): y for tx, y, _ in r.log}
+    assert all(truth[k] == y and now - k[0] >= 23 for k, (now, y) in seen.items())

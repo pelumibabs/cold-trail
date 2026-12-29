@@ -27,7 +27,7 @@ function state(g, o = {}) {
 
 function card() {
   const w = 1280, h = 640, c = createCanvas(w, h), x = c.getContext("2d"), g = new E.Game(20261228, new E.Spike());
-  for (const m of [["Loot", "Magpie", 9000], 6, ["Loot", "Heron", 8000], 3, ["Loot", "Wren", 5000], 12, ["Wren", "Exit", 3500], ["Magpie", "Exit", 4000], ["Heron", "Exit", 3500], ["Loot", "Kite", 15000]]) Array.isArray(m) ? g.send(...m) : g.wait(m);
+  for (const m of [["Loot", "Magpie", 7000], 12, ["Loot", "Heron", 6000], 12, ["Loot", "Wren", 4000], 3, ["Magpie", "Exit", 3500], ["Heron", "Exit", 2800], ["Loot", "Kite", 15000]]) Array.isArray(m) ? g.send(...m) : g.wait(m);
   S.draw(x, w, h, state(g, { hour: 18.4, thermal: 1, slice: [0.56, 0.44], alarm: 0.9, look: [w * 0.5, h * 0.9] }), 5200 * 3 + 1000);
   x.fillStyle = "#fff"; x.font = '92px "Climate Crisis"'; x.fillText("Cold Trail", 44, 118);
   const line = "Get 50,000 stolen crumbs past the owl"; x.font = '600 27px "Familjen Grotesk"';

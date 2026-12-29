@@ -19,7 +19,7 @@ class Detector:
         raise NotImplementedError
 
     def learn(self, tx: dict, is_fraud: bool) -> None:
-        """Called about a day after each transfer, once the truth is known. Optional."""
+        """Called one to three days after each transfer, once the truth is known. Optional."""
 
 
 class DetectorError(Exception):

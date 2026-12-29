@@ -20,7 +20,7 @@
 | `newborn` | 1 for a new account, falling to 0 at 180 days |
 | `night` | 1 between midnight and 6 am |
 
-A fresh detector is made for every month, so you can keep state in `self`. Add `learn(self, tx, is_fraud)` if you want the truth about each transfer a day later.
+A fresh detector is made for every month, so you can keep state in `self`. Add `learn(self, tx, is_fraud)` if you want the truth about each transfer, one to three days later. Account names are scrambled, so there is nothing to read in them.
 
 ## Rules
 

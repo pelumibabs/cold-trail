@@ -56,6 +56,28 @@
     }
   }
 
+  class Flock {
+    constructor() { this.charge = {}; this.crowd = {}; } // nobody files fraud reports in the game, so there is no learn()
+    level(account, hour) {
+      const [v, then] = this.charge[account] || [0, hour];
+      return v * Math.exp(-(hour - then) / weights().flock.tau);
+    }
+    score({ hour, sender, payee, signals }) {
+      const m = weights().flock, crowd = this.crowd[payee] || (this.crowd[payee] = new Set());
+      const others = crowd.size - (crowd.has(sender) ? 1 : 0);
+      const v = this.level(sender, hour) + Math.max(m.bias + dot(m.w, signals) + m.lonely * signals.stranger / (1 + others), 0);
+      if (v >= 1) {
+        this.charge[sender] = [0, hour];
+        this.charge[payee] = [this.level(payee, hour) + m.jolt, hour];
+      } else {
+        this.charge[sender] = [v, hour];
+        this.charge[payee] = [this.level(payee, hour) + m.carry * v, hour];
+        crowd.add(sender);
+      }
+      return Math.min(v / 2, 1);
+    }
+  }
+
   class Game {
     constructor(seed, detector) {
       this.seed = seed;
@@ -141,7 +163,35 @@
     }
   }
 
-  const api = { Game, Rulebook, Scorecard, Spike, rng, LOOT, HOURS, START_HOUR, BLOCK_AT, WAITS, NAMES, EXIT, VAULT };
+  // A thief that sees only what a player sees: the score after each transfer. It sends less and
+  // waits longer when the owl looks up, and gets bolder when it doesn't.
+  function thief(seed, detector, start, low, high, rest) {
+    const g = new Game(seed, detector), part = { in: start, out: start * 2.2 };
+    let turn = 0;
+    while (!g.over) {
+      const birds = NAMES.filter((n) => !g.locked.has(n)), left = g.endHour - g.hour;
+      const full = birds.filter((n) => g.accounts[n].balance > 0).sort((a, b) => g.accounts[b].balance - g.accounts[a].balance);
+      const stash = !g.locked.has(VAULT) && g.accounts[VAULT].balance > 0 && birds.length && left > 5;
+      if (!full.length && !stash) break;
+      const carry = full.length && (!stash || g.accounts[full[0]].balance > 4000 || left <= 5), kind = carry ? "out" : "in";
+      const from = carry ? full[0] : VAULT, all = g.accounts[from].balance;
+      const { score } = g.send(from, carry ? EXIT : birds[turn++ % birds.length], Math.max(1, Math.min(all, Math.ceil(carry ? all * part.out : LOOT * part.in))));
+      part[kind] = Math.min(1, part[kind] * (score > high ? 0.75 : score < low ? 1.25 : 1));
+      if (rest && !g.over && g.endHour - g.hour > 6 && score > low) g.wait(score > high ? rest : 1);
+    }
+    return g.cashed;
+  }
+
+  // Par for a field: the middle result of a dozen such thieves, some timid and some reckless, who got away with something.
+  function par(seed, make) {
+    const got = [];
+    for (const start of [0.05, 0.1, 0.18]) for (const [low, high] of [[0.15, 0.3], [0.3, 0.42]]) for (const rest of [0, 1, 3, 6]) got.push(thief(seed, make(), start, low, high, rest));
+    got.sort((a, b) => a - b);
+    return Math.round(got[Math.floor(got.length * PAR_AT)] / 100) * 100;
+  }
+  const PAR_AT = 0.75;
+
+  const api = { Game, Rulebook, Scorecard, Spike, Flock, par, rng, LOOT, HOURS, START_HOUR, BLOCK_AT, WAITS, NAMES, EXIT, VAULT };
   root.ColdTrail = api;
   if (typeof module !== "undefined") module.exports = api;
 })(globalThis);

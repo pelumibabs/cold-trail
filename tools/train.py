@@ -8,6 +8,7 @@ import json
 import math
 import random
 import sys
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -15,11 +16,11 @@ sys.path.insert(0, str(ROOT))
 
 from coldtrail import Detector  # noqa: E402
 from coldtrail.bank import run  # noqa: E402
-from coldtrail.detectors import scorecard, spike  # noqa: E402
+from coldtrail.detectors import flock, scorecard, spike  # noqa: E402
 from coldtrail.ledger import SIGNALS  # noqa: E402
 from coldtrail.score import SEEDS, evaluate  # noqa: E402
 
-TRAIN = tuple(range(1000, 1006))
+TRAIN = tuple(range(1000, 1012))
 assert not set(TRAIN) & set(SEEDS)
 
 
@@ -55,29 +56,53 @@ def fit_scorecard():
     return best[1]
 
 
-def fit_spike(steps=900):
-    rng = random.Random(1)
-    cur = {"bias": -0.6, "tau": 14.0, "carry": 0.4, "w": dict(size=0.8, drain=0.4, rush=0.5, relay=0.4, stranger=0.3, newborn=0.2, night=0.2)}
-    spike.SPIKE = cur
-    best = evaluate(spike.Spike, TRAIN).score
+def _try(job):
+    """Score one set of weights on one training month. Runs in a worker process."""
+    name, weights, seed = job
+    module = {"spike": spike, "flock": flock}[name]
+    setattr(module, name.upper(), weights)
+    return evaluate(getattr(module, name.title()), (seed,)).score
+
+
+def evolve(pool, name, start, limits, steps, seed=1):
+    """Change a few weights at random, keep the change if the training months go better."""
+    rng, width = random.Random(seed), 4
+
+    def rate(many):
+        jobs = [(name, w, s) for w in many for s in TRAIN]
+        got = list(pool.map(_try, jobs, chunksize=3))
+        return [sum(got[i * len(TRAIN):(i + 1) * len(TRAIN)]) / len(TRAIN) for i in range(len(many))]
+
+    cur, best = start, rate([start])[0]
     for i in range(steps):
-        heat = 0.35 * (1 - i / steps) + 0.05
-        c = {
-            "bias": round(min(0, cur["bias"] + rng.gauss(0, 0.3 * heat)), 3),
-            "tau": round(min(60, max(4, cur["tau"] * math.exp(rng.gauss(0, heat)))), 2),
-            "carry": round(min(1, max(0, cur["carry"] + rng.gauss(0, 0.5 * heat))), 3),
-            "w": {k: round(max(0, v + (rng.random() < 0.5) * rng.gauss(0, 0.6 * heat)), 3) for k, v in cur["w"].items()},
-        }
-        spike.SPIKE = c
-        s = evaluate(spike.Spike, TRAIN).score
-        if s > best:
-            best, cur = s, c
-    print("spike", best, cur)
+        heat = 0.4 * (1 - i / steps) + 0.04
+
+        def nudge(k, v):
+            if rng.random() < 0.55:
+                return v
+            low, high = limits.get(k, (0, 3))
+            v = v * math.exp(rng.gauss(0, heat)) if low > 0 else v + rng.gauss(0, 0.5 * heat)
+            return round(min(high, max(low, v)), 3)
+
+        many = [{k: {s: nudge(s, x) for s, x in v.items()} if k == "w" else nudge(k, v) for k, v in cur.items()} for _ in range(width)]
+        for score, w in zip(rate(many), many):
+            if score > best:
+                best, cur = score, w
+    print(name, round(best, 1), cur)
     return cur
 
 
+SPIKE_START = {"bias": -0.381, "tau": 4.94, "carry": 0.531, "w": {"size": 0.26, "drain": 0.693, "rush": 1.071, "relay": 0, "stranger": 0.584, "newborn": 0, "night": 0.539}}
+FLOCK_START = {"bias": -0.543, "tau": 19.9, "carry": 0.595, "jolt": 0.264, "lonely": 0.445, "fear": 0.916, "memory": 600, "w": {"size": 0.229, "drain": 0.702, "rush": 1.188, "relay": 0.05, "stranger": 0.3, "newborn": 0, "night": 0.457}}
+LIMITS = {"bias": (-3, 0), "tau": (2, 200), "memory": (50, 700)}
+
+
 if __name__ == "__main__":
-    sc, sp = fit_scorecard(), fit_spike()
+    # The processes are started first, so every worker has its own copy of the detectors.
+    with ProcessPoolExecutor() as pool:
+        sc = fit_scorecard()
+        sp = evolve(pool, "spike", SPIKE_START, LIMITS, 45)
+        fl = evolve(pool, "flock", FLOCK_START, LIMITS, 70)
     head = "Written by tools/train.py. Do not edit by hand."
-    (ROOT / "coldtrail/weights.py").write_text(f'"""{head}"""\n\nSCORECARD = {json.dumps(sc)}\nSPIKE = {json.dumps(sp)}\n')
-    (ROOT / "docs/weights.js").write_text(f"// {head}\nglobalThis.COLD_TRAIL_WEIGHTS = {json.dumps({'scorecard': sc, 'spike': sp})};\n")
+    (ROOT / "coldtrail/weights.py").write_text(f'"""{head}"""\n\nSCORECARD = {json.dumps(sc)}\nSPIKE = {json.dumps(sp)}\nFLOCK = {json.dumps(fl)}\n')
+    (ROOT / "docs/weights.js").write_text(f"// {head}\nglobalThis.COLD_TRAIL_WEIGHTS = {json.dumps({'scorecard': sc, 'spike': sp, 'flock': fl})};\n")

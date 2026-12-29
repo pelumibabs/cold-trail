@@ -11,7 +11,7 @@ from coldtrail.detector import load_all
 from coldtrail.game import EXIT, LOOT, NAMES, VAULT, Game, IllegalMove, replay
 
 ROOT = Path(__file__).resolve().parents[1]
-BUILT_IN = {"rulebook": "Rulebook", "scorecard": "Scorecard", "spike": "Spike"}
+BUILT_IN = {"rulebook": "Rulebook", "scorecard": "Scorecard", "spike": "Spike", "flock": "Flock"}
 
 
 def random_game(seed, key, rng):
@@ -100,6 +100,20 @@ def test_donated_games_are_replayed(tmp_path):
 def test_replay_matches():
     game, g = random_game(12, "scorecard", random.Random(4))
     assert replay(12, game["moves"], load_all()["scorecard"]()).trail == g.trail
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="needs Node.js")
+def test_par_is_reachable_and_harder_owls_have_a_lower_par():
+    script = """
+      const E = require(process.argv[1]), out = {};
+      for (const k of ["Rulebook", "Spike", "Scorecard", "Flock"]) {
+        const pars = Array.from({ length: 40 }, (_, s) => E.par(s * 7919 + 1, () => new E[k]()));
+        out[k] = [pars.reduce((a, b) => a + b) / 40, Math.min(...pars), Math.max(...pars)];
+      }
+      console.log(JSON.stringify(out));"""
+    out = json.loads(subprocess.run(["node", "-e", script, str(ROOT / "docs/engine.js")], capture_output=True, text=True, check=True).stdout)
+    assert all(0 < low and high <= LOOT for _, low, high in out.values())
+    assert out["Rulebook"][0] > 2 * out["Spike"][0] and out["Flock"][0] == min(v[0] for v in out.values())
 
 
 def test_the_recorded_heist_plays_out_as_shown():

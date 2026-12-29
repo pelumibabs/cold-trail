@@ -43,9 +43,17 @@ nav a { padding: 9px 12px 11px; color: #fff; font-weight: 600; text-decoration: 
 #trace { width: 100%; height: 124px; background: var(--ink); }
 
 /* The controls */
+#dare { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 14px var(--edge); background: var(--sun); }
+#dare p { flex: 1 1 260px; font-size: 1.25rem; font-weight: 700; line-height: 1.25; }
+#daily { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 0 14px; width: calc(100% - 2 * var(--edge)); margin: 16px var(--edge) 0; padding: 9px 18px 11px; border-radius: 16px; background: var(--ice); border-color: var(--ice); text-align: left; }
+#daily b { font-size: 1.25rem; } #daily span { font-weight: 500; }
+#daily:hover { border-color: var(--ink); } #daily[aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: #fff; }
+.par i { display: block; position: relative; height: 10px; margin: 10px 0 4px; border-radius: 5px; background: linear-gradient(90deg, var(--ember) calc(var(--out) * 100%), var(--line) 0); }
+.par i::after { content: ""; position: absolute; left: calc(var(--par) * 100% - 1.5px); top: -4px; width: 3px; height: 18px; background: var(--ink); }
+.tally .par span { font-weight: 500; font-size: .98rem; }
 .levels { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 16px var(--edge) 0; }
 .levels p { font-weight: 600; margin-right: 6px; }
-.levels div { display: flex; flex-wrap: wrap; gap: 8px; }
+.levels div { display: flex; gap: 8px; } .levels div button { white-space: nowrap; }
 .levels div button { border-color: var(--line); gap: 8px; } .levels small { font-size: .9rem; font-weight: 500; color: var(--soft); }
 .levels [aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: #fff; } .levels [aria-pressed=true] small { color: #d5d2f3; }
 #watch { margin-left: auto; }
@@ -72,7 +80,7 @@ nav a { padding: 9px 12px 11px; color: #fff; font-weight: 600; text-decoration: 
 /* The end of a game */
 #ending { background: var(--sun); display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 28px 44px; align-items: center; padding: 44px var(--edge); }
 #poster { width: 100%; height: auto; border-radius: 18px; }
-#ending h2 { outline: none; } #lesson { margin-top: 12px; font-size: 1.1rem; }
+#ending h2 { outline: none; } #versus { margin-top: 10px; font-size: 1.35rem; font-weight: 700; line-height: 1.25; } #tomorrow { margin-top: 16px; font-weight: 600; } #lesson { margin-top: 12px; font-size: 1.1rem; }
 .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
 .fine { margin-top: 16px; font-size: .94rem; line-height: 1.45; max-width: 74ch; }
 
@@ -81,12 +89,12 @@ nav a { padding: 9px 12px 11px; color: #fff; font-weight: 600; text-decoration: 
 #leaderboard > p { margin-top: 12px; max-width: 74ch; color: #d5d2f3; }
 .caught { color: var(--sun); } .missed { color: #ff7480; } .honest { color: #9db8ff; }
 #month { width: 100%; height: clamp(300px, 46vh, 460px); margin-top: 26px; }
-.board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 22px; }
+.board { display: grid; grid-template-columns: repeat(auto-fit, minmax(236px, 1fr)); gap: 12px; margin-top: 22px; }
 .entry { display: flex; flex-direction: column; border: 2px solid #4a4391; border-radius: 18px; padding: 16px 18px; }
 .entry[aria-current=true] { background: #fff; border-color: #fff; color: var(--ink); }
 .entry h3 { margin: 0; font-size: 1.2rem; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; } .entry h3 b { font-size: 1.7rem; letter-spacing: -.03em; }
 .entry p { flex: 1 0 auto; margin: 4px 0 14px; font-size: .95rem; line-height: 1.4; }
-.entry div { display: flex; flex-wrap: wrap; gap: 8px; } .entry button { flex: 1; padding-inline: 8px; background: none; border-color: currentColor; } .entry button:hover { background: rgb(130 130 230 / .25); }
+.entry div { display: flex; flex-wrap: wrap; gap: 8px; } .entry button { flex: 1 0 auto; padding-inline: 8px; background: none; border-color: currentColor; } .entry button:hover { background: rgb(130 130 230 / .25); }
 
 /* Write your own */
 #compete { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 32px 56px; padding: 64px var(--edge); align-items: center; }
@@ -100,7 +108,6 @@ footer { padding: 22px var(--edge); border-top: 1px solid var(--line); font-size
 
 @media (max-width: 1040px) {
   .desk { grid-template-columns: 180px minmax(0, 1fr); } .tally { grid-area: 1 / 1; } .move { grid-area: 1 / 2; } .verdict { grid-area: 2 / 1 / 3 / 3; min-height: 0; }
-  .board { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 860px) {
   #ending, #compete { grid-template-columns: minmax(0, 1fr); }
@@ -113,11 +120,11 @@ footer { padding: 22px var(--edge); border-top: 1px solid var(--line); font-size
   .place { width: 112px; margin-left: -56px; }
   .sight { left: 50%; bottom: auto; top: 61%; padding-inline: 12px; font-size: .92rem; width: 124px; line-height: 1.15; }
   #trace { height: 112px; }
-  .levels div { width: 100%; } .levels div button { flex: 1; padding-inline: 8px; } .levels small { display: none; } #watch { margin: 0; }
+  .levels div { width: 100%; gap: 6px; } .levels div button { flex: 1 1 auto; padding-inline: 4px; font-size: .95rem; } .levels small { display: none; } #watch { margin: 0; }
   .levels p { flex: 1; }
   #watch { order: 1; } .levels div { order: 2; }
   .desk { grid-template-columns: minmax(0, 1fr); gap: 16px; padding-top: 16px; }
-  .tally { display: flex; justify-content: space-between; align-items: end; gap: 12px; } #clock { text-align: right; line-height: 1.3; }
+  .tally { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: end; gap: 4px 12px; } #clock { grid-area: 1 / 2; text-align: right; line-height: 1.3; } .par { grid-area: 2 / 1 / 3 / 3; } .par i { margin-top: 6px; }
   .tally { grid-area: 1 / 1; } .verdict { grid-area: 2 / 1; } .move { grid-area: 3 / 1; }
   .move { grid-template-columns: minmax(0, 1fr); } .route { grid-area: 1 / 1; } .move > .go { grid-area: 4 / 1; min-height: 56px; } .waits { grid-area: 5 / 1; }
   .signals { gap: 4px; font-size: .76rem; }

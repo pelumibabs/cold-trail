@@ -221,6 +221,12 @@ OFF_LIMITS = {"open", "exec", "eval", "compile", "globals", "locals", "vars", "g
 FRAMES = {"gi_frame", "cr_frame", "ag_frame", "tb_frame", "tb_next", "f_back", "f_locals", "f_globals", "f_builtins"}
 
 
+def leads_out(module, name):
+    """Is this name another module? Which ones a module carries differs between Python versions, so all of them count."""
+    found = getattr(importlib.import_module(module), name, None)
+    return isinstance(found, ModuleType) or found is None and name in sys.stdlib_module_names
+
+
 def peeks(source):
     """What a detector's code reaches for that it shouldn't: files, the network, or the simulator holding the answers."""
     tree, found, modules = ast.parse(source), [], {}
@@ -232,7 +238,7 @@ def peeks(source):
             if n.level or n.module not in ALLOWED or n.module == "coldtrail" and {a.name for a in n.names} != {"Detector"}:
                 found.append(n.module or "a relative import")
             elif n.module in PYTHON:  # statistics.sys is one way to the whole interpreter
-                found += [a.name for a in n.names if a.name.startswith("_") or isinstance(getattr(importlib.import_module(n.module), a.name, None), ModuleType)]
+                found += [a.name for a in n.names if a.name.startswith("_") or leads_out(n.module, a.name)]
     owners = {id(n.value) for n in ast.walk(tree) if isinstance(n, ast.Attribute)}
     for n in ast.walk(tree):
         if isinstance(n, ast.Name) and (n.id in OFF_LIMITS or n.id in modules and id(n) not in owners):  # no passing modules around
@@ -242,7 +248,7 @@ def peeks(source):
             own = owner == "self" and not n.attr.startswith("__") or n.attr == "__init__"
             if n.attr.startswith("_") and not own or n.attr in FRAMES:
                 found.append(n.attr)
-            elif owner in modules and isinstance(getattr(importlib.import_module(modules[owner]), n.attr, None), ModuleType):
+            elif owner in modules and leads_out(modules[owner], n.attr):
                 found.append(n.attr)
     return found
 

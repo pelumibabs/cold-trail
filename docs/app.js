@@ -579,7 +579,7 @@
   };
   $("daily").onclick = () => { stopWatching(); if (doneToday()) say($("route"), `Today's heist is done. Come back tomorrow, or practise against any owl.`); else playToday(); };
   $("expert").onclick = () => {
-    const top = thieves.reduce((a, b) => (b.cashed > a.cashed ? b : a));
+    const top = [...thieves].sort((a, b) => b.cashed - a.cashed)[0];
     const mine = { old: { seed: game.seed, moves: game.moves }, level: foe, how: mode, friend };
     watchHeist({ seed: game.seed, level: foe, moves: top.moves }).catch(console.error);
     after = mine; draw();

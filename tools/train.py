@@ -64,15 +64,17 @@ def _try(job):
     return evaluate(getattr(module, name.title()), (seed,)).score
 
 
-def evolve(pool, name, start, limits, steps, seed=1):
+def in_parallel(pool, name):
+    """Rate many sets of weights at once: the mean score over the training months."""
+    def rate(many):
+        got = list(pool.map(_try, [(name, w, s) for w in many for s in TRAIN], chunksize=3))
+        return [sum(got[i * len(TRAIN):(i + 1) * len(TRAIN)]) / len(TRAIN) for i in range(len(many))]
+    return rate
+
+
+def evolve(rate, name, start, limits, steps, seed=1):
     """Change a few weights at random, keep the change if the training months go better."""
     rng, width = random.Random(seed), 4
-
-    def rate(many):
-        jobs = [(name, w, s) for w in many for s in TRAIN]
-        got = list(pool.map(_try, jobs, chunksize=3))
-        return [sum(got[i * len(TRAIN):(i + 1) * len(TRAIN)]) / len(TRAIN) for i in range(len(many))]
-
     cur, best = start, rate([start])[0]
     for i in range(steps):
         heat = 0.4 * (1 - i / steps) + 0.04
@@ -88,12 +90,12 @@ def evolve(pool, name, start, limits, steps, seed=1):
         for score, w in zip(rate(many), many):
             if score > best:
                 best, cur = score, w
-    print(name, round(best, 1), cur)
+    print(name, round(best, 1), cur, flush=True)
     return cur
 
 
-SPIKE_START = {"bias": -0.381, "tau": 4.94, "carry": 0.531, "w": {"size": 0.26, "drain": 0.693, "rush": 1.071, "relay": 0, "stranger": 0.584, "newborn": 0, "night": 0.539}}
-FLOCK_START = {"bias": -0.543, "tau": 19.9, "carry": 0.595, "jolt": 0.264, "lonely": 0.445, "fear": 0.916, "memory": 600, "w": {"size": 0.229, "drain": 0.702, "rush": 1.188, "relay": 0.05, "stranger": 0.3, "newborn": 0, "night": 0.457}}
+SPIKE_START = {"bias": -0.444, "tau": 11.16, "carry": 0.935, "w": {"size": 0.574, "drain": 0.578, "rush": 1.244, "relay": 0, "stranger": 0.506, "newborn": 0, "night": 0.477}}
+FLOCK_START = {"bias": -0.453, "tau": 21.109, "carry": 0.898, "jolt": 0.01, "lonely": 0.468, "fear": 0.821, "memory": 669.744, "w": {"size": 0.265, "drain": 0.816, "rush": 0.895, "relay": 0.017, "stranger": 0.177, "newborn": 0, "night": 0.508}}
 LIMITS = {"bias": (-3, 0), "tau": (2, 200), "memory": (50, 700)}
 
 
@@ -101,8 +103,8 @@ if __name__ == "__main__":
     # The processes are started first, so every worker has its own copy of the detectors.
     with ProcessPoolExecutor() as pool:
         sc = fit_scorecard()
-        sp = evolve(pool, "spike", SPIKE_START, LIMITS, 45)
-        fl = evolve(pool, "flock", FLOCK_START, LIMITS, 70)
+        sp = evolve(in_parallel(pool, "spike"), "spike", SPIKE_START, LIMITS, 45)
+        fl = evolve(in_parallel(pool, "flock"), "flock", FLOCK_START, LIMITS, 70)
     head = "Written by tools/train.py. Do not edit by hand."
     (ROOT / "coldtrail/weights.py").write_text(f'"""{head}"""\n\nSCORECARD = {json.dumps(sc)}\nSPIKE = {json.dumps(sp)}\nFLOCK = {json.dumps(fl)}\n')
     (ROOT / "docs/weights.js").write_text(f"// {head}\nglobalThis.COLD_TRAIL_WEIGHTS = {json.dumps({'scorecard': sc, 'spike': sp, 'flock': fl})};\n")

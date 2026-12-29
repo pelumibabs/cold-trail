@@ -143,17 +143,17 @@ def test_replay_matches():
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="needs Node.js")
-def test_par_is_reachable_and_harder_owls_have_a_lower_par():
+def test_every_field_has_three_feathers_worth_playing_for():
+    """Par is the third feather. A scripted thief who sees only what a player sees has reached it."""
     script = """
       const E = require(process.argv[1]), out = {};
-      for (const k of ["Rulebook", "Spike", "Scorecard", "Flock"]) {
-        const pars = Array.from({ length: 40 }, (_, s) => E.par(s * 7919 + 1, () => new E[k]()));
-        out[k] = [pars.reduce((a, b) => a + b) / 40, Math.min(...pars), Math.max(...pars)];
-      }
+      for (const k of ["Rulebook", "Scorecard", "Thicket", "Spike", "Flock"])
+        out[k] = Array.from({ length: 40 }, (_, s) => E.marks(E.par(s * 7919 + 1, () => new E[k]())));
       console.log(JSON.stringify(out));"""
     out = json.loads(subprocess.run(["node", "-e", script, str(ROOT / "docs/engine.js")], capture_output=True, text=True, check=True).stdout)
-    assert all(0 < low and high <= LOOT for _, low, high in out.values())
-    assert out["Rulebook"][0] > 2 * out["Spike"][0] and out["Flock"][0] == min(v[0] for v in out.values())
+    assert all(0 < one < two < three <= LOOT for marks in out.values() for one, two, three in marks)
+    middle = {k: sorted(m[2] for m in marks)[20] for k, marks in out.items()}
+    assert min(middle["Rulebook"], middle["Scorecard"]) > 1.3 * max(middle["Spike"], middle["Flock"], middle["Thicket"])
 
 
 def test_the_recorded_heist_plays_out_as_shown():

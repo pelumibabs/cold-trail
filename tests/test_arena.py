@@ -1,3 +1,5 @@
+import ast
+import inspect
 import math
 
 import pytest
@@ -7,7 +9,7 @@ from coldtrail.__main__ import month
 from coldtrail.bank import TACTICS, run
 from coldtrail.detector import DetectorError, ask, load_all
 from coldtrail.ledger import SIGNALS, Account, Ledger
-from coldtrail.score import SEEDS, evaluate
+from coldtrail.score import SEEDS, evaluate, fresh_months
 
 
 class Open(Detector):
@@ -150,7 +152,7 @@ def test_fraud_is_reported_only_after_money_is_missing():
 
     r = run(Listener(), 3)
     truth = {(tx["hour"], tx["sender"]): y for tx, y, _ in r.log}
-    assert all(truth[k] == y and now - k[0] >= 23 for k, (now, y) in seen.items())
+    assert all(truth[k] == y and now - k[0] >= 20 for k, (now, y) in seen.items())  # now is the last transfer, up to a few hours earlier
 
 
 def test_no_single_number_gives_the_fraud_away():
@@ -177,3 +179,59 @@ def test_no_single_number_gives_the_fraud_away():
     for name in rows[0]:
         hits = [y for r, y in zip(rows, fraud) if r[name]]
         assert sum(hits) <= 0.03 * sum(fraud), f"{name} points at {sum(hits)} of {sum(fraud)} fraudulent transfers"
+
+
+def test_the_date_gives_nothing_away():
+    """Every month used to have the same nine days without fraud. Now every day has its share."""
+    everyone, thieves = [0] * 28, [0] * 28
+    for seed in range(200, 240):
+        for tx, is_fraud, _ in run(Open(), seed).log:
+            everyone[int(tx["hour"] // 24)] += 1
+            thieves[int(tx["hour"] // 24)] += is_fraud
+    usual = sum(thieves) / sum(everyone)
+    assert all(0.4 * usual < t / n < 1.8 * usual for t, n in zip(thieves, everyone))
+
+
+def test_the_tactics_come_in_a_new_order_every_month():
+    orders = [run(Open(), seed).order for seed in range(200, 212)]
+    assert all(sorted(o) == sorted(TACTICS) for o in orders) and len({*map(tuple, orders)}) > 5
+
+
+def test_a_detector_that_memorised_the_public_months_is_caught():
+    class Parrot(Open):
+        known = {(tx["hour"], tx["sender"]) for seed in SEEDS[:2] for tx, is_fraud, _ in run(Open(), seed).log if is_fraud}
+
+        def score(self, tx):
+            return 0.9 if (tx["hour"], tx["sender"]) in self.known else 0.1
+
+    assert evaluate(Parrot, SEEDS[:2]).score == 100
+    assert evaluate(Parrot, fresh_months()[:3]).score < 5
+
+
+ALLOWED = {"bisect", "collections", "coldtrail", "coldtrail.ledger", "coldtrail.trees", "coldtrail.weights", "dataclasses", "functools", "heapq", "itertools", "math", "random", "statistics"}
+OFF_LIMITS = {"open", "exec", "eval", "compile", "globals", "vars", "getattr", "__import__", "breakpoint", "input"}
+
+
+def peeks(source):
+    """What a detector's code reaches for that it shouldn't: files, the network, or the simulator holding the answers."""
+    found = []
+    for n in ast.walk(ast.parse(source)):
+        if isinstance(n, ast.Import):
+            found += [a.name for a in n.names if a.name not in ALLOWED]
+        elif isinstance(n, ast.ImportFrom) and (n.level or n.module not in ALLOWED or n.module == "coldtrail" and {a.name for a in n.names} != {"Detector"}):
+            found.append(n.module or "a relative import")
+        elif isinstance(n, ast.Name) and n.id in OFF_LIMITS:
+            found.append(n.id)
+        elif isinstance(n, ast.Attribute) and n.attr.startswith("__") and n.attr != "__init__":
+            found.append(n.attr)
+    return found
+
+
+@pytest.mark.parametrize("key", load_all())
+def test_detectors_only_use_what_they_are_given(key):
+    assert not peeks(inspect.getsource(inspect.getmodule(load_all()[key])))
+
+
+@pytest.mark.parametrize("trick", ["import sys", "from coldtrail.bank import run", "from coldtrail import bank", "from . import thicket", "open('x')", "f.__globals__"])
+def test_a_detector_that_peeks_is_refused(trick):
+    assert peeks(trick)

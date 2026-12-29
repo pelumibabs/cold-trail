@@ -1,9 +1,12 @@
-"""Four simulated weeks at a bank. The fraud changes tactics every week.
+"""Four simulated weeks at a bank. The fraud changes tactics every week, in a new order every month.
 
-Week 1  smash   empty a stolen account in a few big transfers
-Week 2  drip    many small payments, each one close to normal
-Week 3  relay   pass the money through other accounts before it leaves
-Week 4  mimic   make friends with the payee first, then copy the customer's habits
+smash   empty a stolen account in a few big transfers
+drip    many small payments, each one close to normal
+relay   pass the money through other accounts before it leaves
+mimic   make friends with the payee first, then copy the customer's habits
+
+A campaign can start on any day of its week and run into the next one. Some are already under way
+when the month begins, and some are cut off when it ends. So the date gives nothing away.
 
 Honest life is messy on purpose. People pay plumbers and private landlords nobody else pays,
 and thieves use busy shops and mules with a normal-looking past. Account names are scrambled,
@@ -42,6 +45,7 @@ class Result:
     blocked_legit: int = 0
     campaigns: list[Campaign] = field(default_factory=list)
     log: list[tuple[dict, bool, float]] = field(default_factory=list)  # transfer, is_fraud, score
+    order: list[str] = field(default_factory=list)  # which tactic each week starts
 
 
 def _legit(rng: random.Random, ledger: Ledger, events: list) -> None:
@@ -89,9 +93,11 @@ def _campaign(rng: random.Random, ledger: Ledger, tactic: str, start: float, eve
     usual = victim.usual
     # Some of the money leaves as gift cards from a busy shop, the rest through mules.
     outside = [f"M{rng.randrange(60)}" if rng.random() < 0.3 else f"X{rng.randrange(MULES)}" for _ in range(4)]
-    t = start + rng.uniform(0, 30)
+    t = start + rng.uniform(0, 24)
 
     def step(hour, sender, payee, amount, cash):
+        if not 0 <= hour < DAYS * 24:  # before the month began, or after it ended
+            return
         c.loot += cash
         events.append((hour, "fraud", c, sender, (payee, amount, cash)))
 
@@ -139,9 +145,10 @@ def run(detector: Detector, seed: int) -> Result:
     rng, reports = random.Random(seed), random.Random(seed + 0.5)
     ledger, events, result = Ledger(), [], Result()
     _legit(rng, ledger, events)
-    for week, tactic in enumerate(TACTICS):
+    result.order = rng.sample(TACTICS, len(TACTICS))
+    for week, tactic in enumerate([rng.choice(TACTICS), *result.order], -1):  # week -1 is last month's end
         for _ in range(CAMPAIGNS_PER_WEEK):
-            start = (week * 7 + rng.randrange(2)) * 24
+            start = (week * 7 + rng.randrange(7)) * 24
             result.campaigns.append(_campaign(rng, ledger, tactic, start, events))
 
     events = _scramble(rng, ledger, events)
@@ -188,4 +195,5 @@ def run(detector: Detector, seed: int) -> Result:
             result.blocked_legit += blocked
             if not blocked:
                 ledger.apply(hour, sender, payee, amount)
+    result.campaigns = [c for c in result.campaigns if c.loot > 0]
     return result

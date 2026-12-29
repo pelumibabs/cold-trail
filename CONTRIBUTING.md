@@ -4,7 +4,7 @@
 2. Define one class that extends `Detector`, with a `name`, your GitHub name as `author`, and a one-line docstring. The docstring appears on the site.
 3. Return a number from 0 to 1 from `score()`. At 0.5 or more the transfer is blocked.
 4. Run `python -m coldtrail score your_name` and `python -m pytest`.
-5. Open a pull request with your score and a sentence on the idea. Please don't commit leaderboard files. They are rebuilt after merging.
+5. Open a pull request with both scores (the public months and the new ones) and a sentence on the idea. Please don't commit leaderboard files. They are rebuilt after merging.
 
 ## What you get
 
@@ -25,7 +25,7 @@ A fresh detector is made for every month, so you can keep state in `self`. Add `
 ## Rules
 
 - Standard library only, so it can run in the browser.
-- No network, files, or reading the simulator's internals.
+- No network, files, or reading the simulator's internals. A test checks the imports.
 - Don't train on the leaderboard seeds in `coldtrail/score.py`.
 - Honest results are welcome even when they don't top the table. An unusual idea with a low score is still worth playing against.
 

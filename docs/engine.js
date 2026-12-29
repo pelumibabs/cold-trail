@@ -223,14 +223,37 @@
     return g.cashed;
   }
 
-  // Par for a field: the best haul of 48 such thieves, from timid to reckless.
+  // A creature of habit: it sends the same sum every time, sleeps at night, and rests after a warm transfer.
+  // Simple habits like this used to beat par on half the fields, so now they are part of it.
+  function habit(seed, detector, sum, out, rest) {
+    const g = new Game(seed, detector), holds = (n) => g.accounts[n].balance;
+    let turn = 0;
+    while (!g.over) {
+      const left = g.endHour - g.hour, birds = NAMES.filter((n) => !g.locked.has(n));
+      const full = birds.filter((n) => holds(n) > 0).sort((a, b) => holds(b) - holds(a)), free = birds.filter((n) => g.room(n) >= 300);
+      const stash = !g.locked.has(VAULT) && holds(VAULT) > 0 && free.length && left > 4;
+      if (g.hour % DAY < 6 && left > 12) { g.wait(1); continue; }
+      const carry = g.gateOpen() && full.length && (!stash || left < 8 || holds(full[0]) >= g.accounts[full[0]].limit * 0.2);
+      if (!carry && !stash) { g.wait(1); continue; }
+      const from = carry ? full[turn++ % Math.min(full.length, 2)] : VAULT, to = carry ? EXIT : free[turn++ % free.length];
+      const { score } = g.send(from, to, Math.min(holds(from), g.room(to), carry ? out : sum));
+      if (!g.over && score > 0.2) g.wait(rest);
+    }
+    return g.cashed;
+  }
+
+  // Par for a field: the best haul of 48 thieves who feel their way, from timid to reckless, and 36 creatures of habit.
   function par(seed, make) {
     let best = 0;
     for (const start of [0.05, 0.1, 0.18, 0.3]) for (const [low, high] of [[0.15, 0.3], [0.3, 0.42], [0.4, 0.47]]) for (const rest of [0, 1, 3, 6]) best = Math.max(best, thief(seed, make(), start, low, high, rest));
+    for (const sum of [5000, 7500, 11000]) for (const out of [2300, 3000, 6000, 9000]) for (const rest of [1, 3, 6]) best = Math.max(best, habit(seed, make(), sum, out, rest));
     return Math.round(best / 100) * 100;
   }
 
-  const api = { Game, follow, FIRST_SHARE, Rulebook, Scorecard, Spike, Flock, Thicket, par, rng, LOOT, HOURS, START_HOUR, BLOCK_AT, WAITS, NAMES, EXIT, VAULT };
+  // Three feathers to aim for on every field. The third is par, so a thief who sees only what a player sees has done it.
+  const marks = (p) => [0.3, 0.65, 1].map((x) => Math.round(p * x / 100) * 100);
+
+  const api = { Game, follow, marks, FIRST_SHARE, Rulebook, Scorecard, Spike, Flock, Thicket, par, rng, LOOT, HOURS, START_HOUR, BLOCK_AT, WAITS, NAMES, EXIT, VAULT };
   root.ColdTrail = api;
   if (typeof module !== "undefined") module.exports = api;
 })(globalThis);

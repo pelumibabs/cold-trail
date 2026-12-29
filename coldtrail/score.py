@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
+from random import SystemRandom
 from statistics import mean, stdev
 
 from .bank import TACTICS, run
 from .detector import Detector
 
 SEEDS = (11, 22, 33, 44, 55, 66, 77, 88)
+FRESH = 20  # how many new months to draw, to catch detectors tuned to the eight public ones
 FRICTION = 1000  # blocking 1% of good transfers costs 10 points
 
 
@@ -32,6 +34,11 @@ def _month(detector: Detector, seed: int) -> dict:
     by = {t: saved([c for c in r.campaigns if c.tactic == t]) for t in TACTICS}
     s, f = mean(by.values()), r.blocked_legit / r.legit
     return {"score": 100 * s - FRICTION * f, "saved": s, "false": f, **by}
+
+
+def fresh_months() -> list[int]:
+    """Seeds nobody can have trained on, because they are drawn now."""
+    return SystemRandom().sample(range(10**6, 10**9), FRESH)
 
 
 def evaluate(cls: type[Detector], seeds=SEEDS) -> Score:

@@ -27,10 +27,10 @@ function state(g, o = {}) {
 
 function card() {
   const w = 1280, h = 640, c = createCanvas(w, h), x = c.getContext("2d"), g = new E.Game(7, new E.Spike());
-  for (const m of [["Loot", "Magpie", 9000], 3, ["Loot", "Heron", 6000], ["Loot", "Wren", 3000], 6, ["Magpie", "Exit", 3500], ["Heron", "Exit", 2800]]) { if (Array.isArray(m)) g.send(...m); else g.wait(m); }
+  for (const m of [["Loot", "Magpie", 9000], 3, ["Loot", "Heron", 4000], 6, ["Loot", "Wren", 2000], 3, ["Magpie", "Exit", 1800], ["Heron", "Exit", 1200]]) { if (Array.isArray(m)) g.send(...m); else g.wait(m); }
   S.draw(x, w, h, state(g, { shut: false, hour: 18.4, thermal: 1, slice: [0.56, 0.44], alarm: 0.9, look: [w * 0.5, h * 0.9] }), 5200 * 3 + 1000);
   x.fillStyle = "#fff"; x.font = '92px "Climate Crisis"'; x.fillText("Cold Trail", 44, 118);
-  const line = "Get 50,000 stolen crumbs past the owl"; x.font = '600 27px "Familjen Grotesk"';
+  const line = "Sneak stolen crumbs past the owl"; x.font = '600 27px "Familjen Grotesk"';
   const wide = x.measureText(line).width; x.fillStyle = "rgba(23,19,63,.82)"; x.beginPath(); x.roundRect(46, 140, wide + 36, 48, 14); x.fill(); x.fillStyle = "#fff"; x.fillText(line, 64, 173);
   fs.writeFileSync(path.join(DOCS, "card.png"), c.toBuffer("image/png"));
 }
@@ -76,4 +76,4 @@ function demo() {
 }
 
 card();
-demo();
+if (process.argv[2] !== "card") demo();

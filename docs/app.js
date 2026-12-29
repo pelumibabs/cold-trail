@@ -20,14 +20,14 @@
   };
   const LEVELS = [
     { key: "rulebook", name: "Rulebook", hint: "Easy", make: () => new E.Rulebook() },
-    { key: "thicket", name: "Thicket", hint: "Easy", make: () => new E.Thicket() },
-    { key: "scorecard", name: "Scorecard", hint: "Medium", make: () => new E.Scorecard() },
-    { key: "spike", name: "Spike", hint: "Hard", make: () => new E.Spike() },
-    { key: "flock", name: "Flock", hint: "Expert", make: () => new E.Flock() },
+    { key: "scorecard", name: "Scorecard", hint: "Easy", make: () => new E.Scorecard() },
+    { key: "thicket", name: "Thicket", hint: "Medium", make: () => new E.Thicket() },
+    { key: "spike", name: "Spike", hint: "Medium", make: () => new E.Spike() },
+    { key: "flock", name: "Flock", hint: "Hard", make: () => new E.Flock() },
   ];
 
   // A recorded game for "Watch a heist". tests/test_game.py checks that it still plays out this way.
-  const HEIST = {"seed": 7, "detector": "spike", "moves": [["send", "Loot", "Wren", 8500], ["send", "Loot", "Kite", 3500], ["send", "Wren", "Exit", 3400], ["wait", 6], ["send", "Loot", "Heron", 7000], ["send", "Wren", "Exit", 2000], ["send", "Kite", "Exit", 1400], ["send", "Loot", "Kite", 1400], ["send", "Wren", "Exit", 1200], ["send", "Heron", "Exit", 2800], ["wait", 6], ["send", "Loot", "Wren", 6600], ["send", "Heron", "Exit", 2500], ["send", "Loot", "Heron", 5300], ["send", "Wren", "Exit", 3400], ["send", "Kite", "Exit", 2100], ["send", "Kite", "Exit", 500], ["wait", 3], ["send", "Loot", "Magpie", 5000], ["send", "Loot", "Kite", 2600], ["wait", 3], ["send", "Wren", "Exit", 2000], ["send", "Heron", "Exit", 2800], ["send", "Heron", "Exit", 1600], ["send", "Loot", "Wren", 4400], ["wait", 6], ["send", "Wren", "Exit", 4500], ["send", "Magpie", "Exit", 5000]], "cashed": 30200};
+  const HEIST = {"seed": 63, "detector": "spike", "moves": [["send", "Loot", "Wren", 10000], ["wait", 6], ["send", "Loot", "Magpie", 5500], ["send", "Wren", "Exit", 4000], ["wait", 1], ["send", "Wren", "Exit", 2400], ["wait", 3], ["send", "Loot", "Wren", 6400], ["wait", 6], ["send", "Wren", "Exit", 6000], ["send", "Magpie", "Exit", 3300], ["send", "Loot", "Wren", 6000], ["send", "Loot", "Magpie", 3300], ["wait", 3], ["send", "Wren", "Exit", 4000], ["send", "Wren", "Exit", 3600], ["send", "Loot", "Heron", 12500]], "cashed": 23300};
 
   // Storage can be missing or refuse. The game works without it.
   const keep = {
@@ -69,7 +69,7 @@
   let watching = 0;     // changes whenever a recorded game starts or stops
   let mode = "free";    // "daily", "friend" or "free"
   let friend = null;    // the game in a friend's link
-  let par = 0;          // what a careful scripted thief gets out of this field
+  let marks = [];       // crumbs needed for one, two and three feathers. The last one is par.
 
   const TITLES = { Loot: "The stash", Exit: "Way out" };
   const title = (id) => TITLES[id] || id;
@@ -189,10 +189,21 @@
     say($("clock"), `Day ${Math.floor(game.hour / 24) + 1}, ${C.clock(h)}. ${left} hour${left === 1 ? "" : "s"} left.${h < 6 && left ? " Night transfers look odd." : ""}`);
     say($("gate"), game.gateOpen() ? `The gate shuts at ${C.clock(game.shuts)} every day, for ${game.shutFor} hours.` : `The gate is shut until ${C.clock(game.shuts + game.shutFor)}. Load up while you wait.`);
     say($("cashed"), num(shown.cashed));
-    $("bar").hidden = !par; $("bar").style.setProperty("--out", shown.cashed / E.LOOT); $("bar").style.setProperty("--par", par / E.LOOT);
-    say($("par"), !par ? "" : shown.cashed >= par ? `Par ${num(par)}, beaten` : `Par ${num(par)}`);
+    drawGoals();
     const warm = game.trail.reduce((m, t, i) => run && i === game.trail.length - 1 ? m : Math.max(m, danger(t.score) * Math.exp(-Math.max(0, game.hour - t.hour - 1) / 10)), 0);
     document.documentElement.style.setProperty("--melt", Math.round(1979 + 58 * Math.min(1, warm))); // the name melts as the trail warms up
+  }
+
+  const feathers = (sum) => marks.filter((m) => sum >= m).length;
+  const COUNT = ["No feathers", "One feather", "Two feathers", "All three feathers"];
+  const goals = [...$("goals").querySelectorAll(".goal")];
+  function drawGoals() {
+    const won = feathers(shown.cashed), low = won ? marks[won - 1] : 0;
+    $("goals").hidden = !marks.length;
+    if (!marks.length) return;
+    // The feathers stand evenly along the bar, whatever they cost today.
+    $("goals").style.setProperty("--out", won > 2 ? 1 : (won + (shown.cashed - low) / (marks[won] - low)) / 3);
+    for (const [i, mark] of goals.entries()) { mark.classList.toggle("won", i < won); say(mark.lastElementChild, num(marks[i])); }
   }
 
   const typed = () => { const t = $("amount").value.replace(/[,\s]/g, ""); return /^\d+$/.test(t) ? Number(t) : Number.NaN; };
@@ -227,7 +238,7 @@
     rulebook: "It blocks big jumps, emptied accounts and quick bursts, and forgets everything else. Its owl has a short memory.",
     spike: "It remembers. Every transfer charges the sender, and some of the charge travels with the crumbs. Waiting lets it leak away. Watch the lines above.",
     scorecard: "It was trained on simulated fraud and judges each transfer alone. It dislikes bursts most, then emptied accounts.",
-    flock: "Almost all of a bird's charge travels with the crumbs, and it takes about a day to fade. A payee that only one bird uses looks lonely.",
+    flock: "It remembers, like Spike, but almost all of a bird's charge travels with the crumbs, and it takes longer to fade. Hurrying costs you most.",
     thicket: "A hundred little flowcharts vote. It counts everything you sent today and this week. It was raised on scripted thieves, so do something they never did.",
   };
   function drawVerdict() {
@@ -254,9 +265,9 @@
     const best = Math.max(game.cashed, keep.get("best." + foe.key) || 0), worst = game.trail.find((t) => t.blocked);
     keep.set("best." + foe.key, best);
     say($("result"), game.cashed ? `${num(game.cashed)} crumbs out, past ${foe.name}` : `${foe.name} kept every crumb`);
-    const gap = friend ? game.cashed - friend.cashed : 0;
+    const won = feathers(game.cashed), gap = friend ? game.cashed - friend.cashed : 0;
     say($("versus"), mode === "friend" ? (gap > 0 ? `You beat your friend by ${num(gap)}.` : gap < 0 ? `Your friend is still ahead by ${num(-gap)}.` : "A dead heat with your friend.")
-      : par ? (game.cashed >= par ? `That beats par by ${num(game.cashed - par)}.` : `Par was ${num(par)}.`) : "");
+      : marks.length ? `${COUNT[won]}. ${won < 3 ? `The ${["first", "second", "third"][won]} was ${num(marks[won] - game.cashed)} away.` : "The owl is furious."}` : "");
     const s = results(), now = new Date(), left = Math.ceil((new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1) - now) / 6e4);
     $("tomorrow").hidden = !daily;
     say($("tomorrow"), `Heist No. ${today().n} done. ${s.streak > 1 ? `${s.streak} days in a row. ` : ""}The next one opens in ${left >= 60 ? `${Math.floor(left / 60)} h ` : ""}${left % 60} min.`);
@@ -274,7 +285,7 @@
     S.draw(c, w, h, { ...p, run: null, aim: null, puff: null, thermal: 1, still: true, dpr: 1, trail: p.trail.map((t, i) => ({ ...t, show: 1, heat: danger(game.trail[i].score) })), owl: { alarm: 1, look: [w / 2, h * 0.7] } });
     c.fillStyle = "#fff"; c.textAlign = "left"; c.textBaseline = "alphabetic";
     c.font = '96px "Climate Crisis", sans-serif'; c.fillText(num(game.cashed), 52, 126);
-    c.font = '600 33px "Familjen Grotesk", sans-serif'; c.fillText(`of 50,000 crumbs out, past ${foe.name}`, 56, 176); c.font = '600 26px "Familjen Grotesk", sans-serif'; if (par) c.fillText(`${mode === "daily" ? `Heist No. ${today().n}, par` : "Par"} ${num(par)}`, 56, 214);
+    c.font = '600 33px "Familjen Grotesk", sans-serif'; c.fillText(`crumbs out, past ${foe.name}`, 56, 176); c.font = '600 26px "Familjen Grotesk", sans-serif'; if (marks.length) c.fillText(`${mode === "daily" ? `Heist No. ${today().n}. ` : ""}${COUNT[feathers(game.cashed)]}`, 56, 214);
     c.font = '600 24px "Familjen Grotesk", sans-serif'; c.fillStyle = "#ffd04a"; c.fillText("Cold Trail  " + SITE.replace(/^https:\/\/|\/$/g, ""), 56, h - 30);
   }
 
@@ -299,7 +310,7 @@
   }
 
   // A first amount that no built-in owl freezes. tests/test_game.py checks it.
-  const suggest = () => share(from === "Loot" ? E.FIRST_SHARE : 0.2);
+  const suggest = () => share(from === "Loot" ? E.FIRST_SHARE : 0.35);
 
   function pick(id) {
     if (held()) return;
@@ -338,7 +349,7 @@
     const { from: id, blocked } = run, at = S.spots(W, H);
     run = null; shown = snapshot();
     if (blocked) { fx.ice[id] = now; if (!calm.matches) fx.puff = { x: at[id][0], y: at[id][1], at: now }; }
-    if (from && !watching) share(Math.min(1, Number($("slide").value) / 100) || 0.2);
+    if (from && !watching) share(Math.min(1, Number($("slide").value) / 100) || 0.35);
     passTime(); draw();
     walked?.(); walked = null;
     if (game.over && !watching) setTimeout(finish, calm.matches ? 0 : 900);
@@ -357,7 +368,7 @@
   }
 
   function begin(seed, level = foe, how = "free") {
-    if (!par || !game || game.seed !== seed || foe !== level) par = LEVELS.includes(level) ? E.par(seed, level.make) : 0;
+    if (!marks.length || !game || game.seed !== seed || foe !== level) marks = LEVELS.includes(level) ? E.marks(E.par(seed, level.make)) : [];
     mode = how; if (how !== "friend") friend = null;
     foe = level; from = "Loot"; to = null; last = null; run = null; walked = null;
     game = new E.Game(seed, foe.make()); shown = snapshot();
@@ -450,7 +461,7 @@
   $("fresh").onclick = () => { begin(Math.floor(Math.random() * 2 ** 32)); save(); $("play").scrollIntoView(); };
   $("copy").onclick = async () => {
     const squares = game.trail.map((t) => (t.blocked ? "🧊" : danger(t.score) > .75 ? "🟥" : danger(t.score) > .45 ? "🟧" : "🟦")).join("");
-    const text = `Cold Trail ${mode === "daily" ? `No. ${today().n} ` : ""}vs ${foe.name}\n${num(game.cashed)} crumbs out${par ? `, par ${num(par)}` : ""}\n${squares}`;
+    const text = `Cold Trail ${mode === "daily" ? `No. ${today().n} ` : ""}vs ${foe.name}\n${num(game.cashed)} crumbs out ${"🪶".repeat(feathers(game.cashed))}\n${squares}`;
     const link = levelOf(foe.key) ? pack(game, foe.key) : SITE, all = `${text}\n${levelOf(foe.key) ? "Watch me, then beat it: " : ""}${link}`;
     if (navigator.share && matchMedia("(pointer: coarse)").matches) { try { await navigator.share({ text: all }); return; } catch (e) { if (e.name === "AbortError") return; } }
     try { await navigator.clipboard.writeText(all); $("copy").textContent = "Copied, now paste it"; } catch { $("lesson").textContent = all; $("lesson").style.whiteSpace = "pre-line"; $("copy").textContent = "Select and copy the text above"; }
@@ -464,14 +475,14 @@
   /* ---------- the leaderboard and its month ---------- */
 
   let viewing = BOARD.rows[0];
-  const WEEKS = Object.keys(BOARD.rows[0].by_tactic).map((t) => t[0].toUpperCase() + t.slice(1));
+  const name = (tactic) => tactic[0].toUpperCase() + tactic.slice(1);
   function drawMonth() {
     const c = $("month"), w = c.clientWidth, h = c.clientHeight, q = Math.min(2, devicePixelRatio || 1), data = globalThis.COLD_TRAIL_MONTHS?.[viewing.key];
     for (const n of $("board").children) { n.setAttribute("aria-current", n.dataset.key === viewing.key); }
     if (!data || !w) return;
     c.width = Math.round(w * q); c.height = Math.round(h * q);
-    const x = c.getContext("2d"); x.setTransform(q, 0, 0, q, 0, 0); C.month(x, w, h, data, WEEKS, Object.values(viewing.by_tactic));
-    say(c, `${viewing.name}, one month. Money saved by tactic: ${WEEKS.map((n, i) => `${n} ${Math.round(Object.values(viewing.by_tactic)[i] * 100)}%`).join(", ")}.`);
+    const x = c.getContext("2d"); x.setTransform(q, 0, 0, q, 0, 0); C.month(x, w, h, data, data.order.map(name), data.order.map((t) => viewing.by_tactic[t]));
+    say(c, `${viewing.name}, one month. Money saved by tactic: ${data.order.map((t) => `${name(t)} ${Math.round(viewing.by_tactic[t] * 100)}%`).join(", ")}.`);
   }
   const lookAt = (r) => { viewing = r; drawMonth(); };
   function playRow(row, level) {

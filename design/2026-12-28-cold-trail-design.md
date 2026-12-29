@@ -8,7 +8,7 @@
 
 **How they connect:** both compute the same seven signals per transfer. Detectors on the leaderboard can be played against in the browser. Players may donate a finished game; donated games are replayed, checked and added to `data/games.jsonl`.
 
-**Goals:** playable in seconds with no signup; a detector is under 30 lines; results reproduce with one command; tactics change week by week so detectors face drift.
+**Goals:** playable in seconds with no signup; a detector is under 30 lines; results reproduce with one command; tactics change week by week, in a new order each month, so detectors face drift.
 
 **Non-goals:** accounts, a server, real bank data, a production fraud system.
 

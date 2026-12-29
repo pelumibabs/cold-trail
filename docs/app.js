@@ -149,7 +149,8 @@
     W = stage.clientWidth; H = stage.clientHeight;
     const q = Math.min(2, devicePixelRatio || 1);
     if (canvas.width !== Math.round(W * q) || canvas.height !== Math.round(H * q)) { canvas.width = Math.round(W * q); canvas.height = Math.round(H * q); }
-    fx.look = null; fx.blank = true; setPlaces();   // a canvas that changes size goes black, even where nobody is looking if (game) drawPlaces();
+    fx.blank = true;   // a canvas that changes size goes black, even where nobody is looking
+    fx.look = null; setPlaces(); if (game) drawPlaces();
     drawTrace(); refresh();
   }
 

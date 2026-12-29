@@ -164,9 +164,10 @@ test("a daily heist that runs past midnight belongs to the day it began", async 
 
 test("the keyboard and screen readers can follow a game", async () => {
   const page = open(), chosen = () => [...page.window.document.querySelectorAll(".place[aria-pressed=true]")].map((b) => b.dataset.id);
+  assert.match(page.text(bird("Kite")), /0 of /);   // before anything is pressed: the labels know the screen is wide
   page.click("#agree"); page.submit("#enter");
   page.click(bird("Kite")); assert.deepEqual(chosen(), ["Loot", "Kite"]);
-  const limit = /(?:of |\/)([\d,]+)$/.exec(page.text(bird("Kite")))[1];
+  const limit = /0 of ([\d,]+)$/.exec(page.text(bird("Kite")))[1];
   page.$("#amount").value = limit; page.$("#amount").dispatchEvent(new page.window.Event("input", { bubbles: true }));
   page.$("#send").focus(); page.submit("#move");
   assert.ok(page.$("#send").disabled);

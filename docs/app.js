@@ -43,6 +43,7 @@
   }
   const practice = () => (today().seed * 31 + 7) >>> 0;   // not today's field, so nobody rehearses the daily by accident
   const results = () => keep.get("daily") || {};     // { last, cashed, streak, longest }
+  const isToday = (seed, level) => seed === today().seed && level === today().level;
   const doneToday = () => results().last === today().n;
 
   /* A whole game fits in a link, so a friend can watch it and then try the same field. */
@@ -257,7 +258,7 @@
     const done = game.over && !run && !watching && !game.recorded;
     $("ending").hidden = !done;
     if (!done) return;
-    const daily = mode === "daily" || mode === "friend" && game.seed === today().seed && foe === today().level;
+    const daily = mode === "daily" || mode === "friend" && isToday(game.seed, foe);
     if (daily && !doneToday()) {
       const old = results(), { n } = today(), streak = old.last === n - 1 ? old.streak + 1 : 1;
       keep.set("daily", { last: n, cashed: game.cashed, streak, longest: Math.max(streak, old.longest || 0) });
@@ -296,7 +297,12 @@
     say($("daily").firstElementChild, `Today's heist, No. ${today().n}`);
     say($("daily").lastElementChild, doneToday() ? `Done: ${num(results().cashed)} out` : `Everyone gets the same field. One try against ${today().level.name}.`);
     $("dare").hidden = !friend || !!watching;
-    if (friend) { say($("dareText"), `A friend got ${num(friend.cashed)} crumbs past ${friend.level.name} on this field.`); }
+    if (friend) {
+      // Watching a friend's game on today's field first would give the answer away.
+      const spoiler = isToday(friend.seed, friend.level) && !doneToday();
+      say($("dareText"), `A friend got ${num(friend.cashed)} crumbs past ${friend.level.name} on ${spoiler ? "today's field. You can watch how once you've had your try" : "this field"}.`);
+      $("dareWatch").hidden = spoiler;
+    }
     say($("watch"), watching ? "Stop watching" : game.recorded ? "Now you try" : "Watch a heist");
     $("watch").disabled = busy;
     refresh();

@@ -134,7 +134,7 @@
     add(id, age, usual, balance, limit = LOOT) {
       this.accounts[id] = { id, age, usual, balance, limit, payees: {}, outs: [], ins: [] };
     }
-    room(id) { const a = this.accounts[id]; return a ? a.limit - a.balance : Infinity; }
+    room(id) { const a = this.accounts[id]; return a ? a.limit - a.balance : Number.POSITIVE_INFINITY; }
     // The gate shuts at the same time every day, for the same number of hours.
     gateOpen(hour = this.hour) { return (hour - this.shuts + DAY) % DAY >= this.shutFor; }
     get endHour() { return START_HOUR + HOURS; }

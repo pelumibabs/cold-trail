@@ -52,11 +52,11 @@
   function unpack(hash) {
     const m = /^#heist=([0-9a-z]{1,7})\.([a-z]+)\.([0-9a-z]{1,4})\.([0-9A-Za-z-]{1,900})$/.exec(hash), level = m && levelOf(m[2]);
     if (!level) return null;
-    const seed = parseInt(m[1], 36), cashed = parseInt(m[3], 36), g = new E.Game(seed, level.make());
+    const seed = Number.parseInt(m[1], 36), cashed = Number.parseInt(m[3], 36), g = new E.Game(seed, level.make());
     try {
       for (const step of m[4].split("-")) {
         const s = /^(?:w(1|3|6|12)|([LMHWK])([LMHWKE])([0-9a-z]{1,4}))$/.exec(step);
-        if (s[1]) g.wait(Number(s[1])); else g.send(LETTER[s[2]], LETTER[s[3]], parseInt(s[4], 36));
+        if (s[1]) g.wait(Number(s[1])); else g.send(LETTER[s[2]], LETTER[s[3]], Number.parseInt(s[4], 36));
       }
       if (g.cashed === cashed) return { seed, level, cashed, moves: g.moves };
     } catch { /* a cut-off or altered link */ }
@@ -195,7 +195,7 @@
     document.documentElement.style.setProperty("--melt", Math.round(1979 + 58 * Math.min(1, warm))); // the name melts as the trail warms up
   }
 
-  const typed = () => { const t = $("amount").value.replace(/[,\s]/g, ""); return /^\d+$/.test(t) ? Number(t) : NaN; };
+  const typed = () => { const t = $("amount").value.replace(/[,\s]/g, ""); return /^\d+$/.test(t) ? Number(t) : Number.NaN; };
 
   function drawMove() {
     const a = from && game.accounts[from], n = typed(), why = from && to ? game.problem(from, to, n) : "", off = held();
@@ -295,7 +295,7 @@
 
   function share(part) {
     const a = game.accounts[from];
-    if (a) $("amount").value = num(Math.max(1, Math.min(to ? game.room(to) : Infinity, Math.floor(a.balance * part))));
+    if (a) $("amount").value = num(Math.max(1, Math.min(to ? game.room(to) : Number.POSITIVE_INFINITY, Math.floor(a.balance * part))));
   }
 
   // A first amount that no built-in owl freezes. tests/test_game.py checks it.
@@ -347,7 +347,7 @@
   $("move").onsubmit = (e) => {
     e.preventDefault();
     if ($("send").disabled) return;
-    try { send(from, to, typed()); } catch (err) { last = null; draw(); say($("route"), err.message); }
+    try { send(from, to, typed()).catch(console.error); } catch (err) { last = null; draw(); say($("route"), err.message); }
   };
   function wait(h) { game.wait(h); save(); passTime(); draw(); if (game.over && !watching) finish(); }
 
@@ -366,7 +366,8 @@
   }
 
   const nap = (ms) => new Promise((ok) => setTimeout(ok, ms));
-  async function watchHeist(show = { seed: HEIST.seed, level: levelOf(HEIST.detector), moves: HEIST.moves }) {
+  const RECORDED = { seed: HEIST.seed, level: levelOf(HEIST.detector), moves: HEIST.moves };
+  async function watchHeist(show = RECORDED) {
     begin(show.seed, show.level, show === friend ? "friend" : "free");
     game.recorded = true; from = null;
     const me = watching = performance.now() + 1;
@@ -436,7 +437,7 @@
     if (Number.isFinite(n)) $("amount").value = num(n);
     drawMove();
   };
-  $("watch").onclick = () => { if (watching || game.recorded) stopWatching(); else watchHeist(); };
+  $("watch").onclick = () => { if (watching || game.recorded) stopWatching(); else watchHeist().catch(console.error); };
   $("sight").onclick = () => {
     fx.sightTo = fx.sightTo ? 0 : 1;
     if (calm.matches) fx.sight = fx.sightTo;
@@ -476,7 +477,7 @@
   function playRow(row, level) {
     if (busy) return;
     stopWatching();
-    if (!level) { playPython(row, practice()); return; }
+    if (!level) { playPython(row, practice()).catch(console.error); return; }
     begin(practice(), level); save();
     $("play").scrollIntoView();
   }
@@ -526,5 +527,5 @@
   new ResizeObserver(() => { resize(); drawMonth(); }).observe(stage);
   new IntersectionObserver((hits) => { seen = hits[hits.length - 1].isIntersecting; if (seen) refresh(); }).observe(stage);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
-  document.fonts?.ready.then(() => { drawTrace(); drawMonth(); });
+  document.fonts?.ready.then(() => { drawTrace(); drawMonth(); }).catch(console.error);
 }

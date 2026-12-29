@@ -11,7 +11,7 @@ const SCRIPTS = ["weights", "trees", "engine", "leaderboard", "scene", "charts",
 // A pen that accepts every order and draws nothing.
 const pen = () => new Proxy({}, { get: (own, k) => k in own ? own[k] : (k === "measureText" ? () => ({ width: 10 }) : () => pen()), set: (own, k, v) => { own[k] = v; return true; } });
 
-function open({ hash = "", kept = {}, issues = null, clock = null } = {}) {
+function open({ hash = "", kept = {}, issues = null, clock = null, far = true } = {}) {
   const errors = [], talk = new VirtualConsole();
   talk.on("jsdomError", (e) => errors.push(e)); talk.on("error", (e) => errors.push(e));
   const { window } = new JSDOM(read("index.html").replace(/<script[^>]*src[^>]*><\/script>/g, ""), { runScripts: "outside-only", url: "https://cold.test/" + hash, virtualConsole: talk });
@@ -24,7 +24,7 @@ function open({ hash = "", kept = {}, issues = null, clock = null } = {}) {
   window.matchMedia = () => ({ matches: false });
   window.Path2D = class { constructor() { return pen(); } };
   window.ResizeObserver = class { constructor(f) { this.f = f; } observe() { this.f(); } };
-  window.IntersectionObserver = class { observe() {} disconnect() {} };
+  window.IntersectionObserver = class { constructor(f) { this.f = f; } observe(n) { if (!far && n.id === "month") this.f([{ isIntersecting: true }], this); } disconnect() {} };
   window.fetch = async () => ({ ok: !!issues, json: async () => issues });
   window.HTMLCanvasElement.prototype.getContext = () => pen();
   window.HTMLElement.prototype.scrollIntoView = () => {};
@@ -160,4 +160,27 @@ test("a daily heist that runs past midnight belongs to the day it began", async 
   page.click("#daily"); assert.match(page.text("#daily"), /No. 10.*One try/); assert.ok(!page.text("#route").startsWith("Game over"));
   await finish(page);
   assert.deepEqual([kept("daily").last, kept("daily").streak], [10, 2]); assert.deepEqual(page.errors, []);
+});
+
+test("the keyboard and screen readers can follow a game", async () => {
+  const page = open(), chosen = () => [...page.window.document.querySelectorAll(".place[aria-pressed=true]")].map((b) => b.dataset.id);
+  page.click("#agree"); page.submit("#enter");
+  page.click(bird("Kite")); assert.deepEqual(chosen(), ["Loot", "Kite"]);
+  const limit = /(?:of |\/)([\d,]+)$/.exec(page.text(bird("Kite")))[1];
+  page.$("#amount").value = limit; page.$("#amount").dispatchEvent(new page.window.Event("input", { bubbles: true }));
+  page.$("#send").focus(); page.submit("#move");
+  assert.ok(page.$("#send").disabled);
+  page.$("#send").blur();   // what browsers do to a button that is switched off
+  await page.pass(3000);
+  const now = page.window.document.activeElement;
+  assert.ok(now !== page.window.document.body && !now.disabled);
+  assert.ok(!chosen().includes("Kite") && !/can't carry/.test(page.text("#route")));   // full, so it is let go
+  assert.deepEqual(page.errors, []);
+});
+
+test("a chart that cannot load says so", () => {
+  const page = open({ far: false }), script = [...page.window.document.head.querySelectorAll("script")].at(-1);
+  assert.match(script.src, /months\.js$/);
+  script.onerror();
+  assert.ok(page.$("#month").hidden && !page.$("#monthLost").hidden);
 });

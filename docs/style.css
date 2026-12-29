@@ -12,7 +12,7 @@ fieldset { margin: 0; padding: 0; border: 0; }
 h2 { font-size: clamp(1.8rem, 3.6vw, 2.9rem); font-weight: 700; line-height: 1.05; letter-spacing: -.025em; text-wrap: balance; max-width: 18em; }
 a { color: inherit; text-underline-offset: 3px; }
 canvas { display: block; }
-:focus-visible { outline: 3px solid var(--ember); outline-offset: 3px; border-radius: 8px; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; box-shadow: 0 0 0 3px #fff, 0 0 0 9px #fff; border-radius: 8px; } /* ink inside white, so it shows on snow, night and yellow alike */
 [hidden] { display: none !important; }
 button, .btn, input { font: inherit; color: inherit; }
 button, .btn { min-height: 44px; padding: 7px 18px; border: 2px solid var(--ink); border-radius: 12px; background: #fff; font-weight: 600; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
@@ -42,6 +42,8 @@ nav a { padding: 9px 12px 11px; color: #fff; font-weight: 600; text-decoration: 
 .sight:hover { background: var(--deep); }
 .sight[aria-pressed=true] { background: var(--sun); color: var(--ink); }
 #trace { width: 100%; height: 124px; background: var(--ink); }
+
+.nojs { padding: 14px var(--edge); background: var(--sun); font-weight: 600; }
 
 /* The welcome */
 html:has(#welcome[open]) { overflow: hidden; scrollbar-gutter: stable; }
@@ -144,6 +146,7 @@ footer { padding: 22px var(--edge); border-top: 1px solid var(--line); font-size
   #ending, #compete { grid-template-columns: minmax(0, 1fr); }
   #compete > div { grid-area: 1 / 1; } #compete pre { grid-area: 2 / 1; } #signals { grid-area: 3 / 1; }
 }
+@media (min-width: 641px) and (max-width: 1000px) { header p { max-width: 46vw; } }
 @media (max-width: 640px) {
   .stage { height: 550px; }
   header { top: 62px; max-width: 62vw; } h1 { font-size: 2.4rem; } header p { font-size: .92rem; margin-top: 8px; padding: 4px 10px 6px; }

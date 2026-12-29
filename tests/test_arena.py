@@ -395,6 +395,35 @@ print(no, sum(x * x for x in range(10**5)) > 0, len(bytearray(10**8)))
     assert done.stdout.split() == ["[]", "True", "100000000"], done.stdout + done.stderr
 
 
+@pytest.mark.parametrize("body, said", [
+    ("while True: pass", "took more than"), ("sys.stdin.read()", "took more than"), ("sys.__stdout__.write('{}\\n')", "must return a number"), ("sys.__stdout__.write('NaN\\n')", "must return a number"),
+    ("sys.exit()", "stopped in the middle"), ("raise ValueError('x' * 10**7)", "crashed on a transfer")])
+def test_a_detector_that_misbehaves_only_stops_itself(body, said, monkeypatch):
+    """An endless loop used to hold up the whole arena."""
+    monkeypatch.setattr("coldtrail.booth.PATIENCE", 3)
+    key = f"zz_rogue_{os.getpid()}"
+    file = DETECTORS / f"{key}.py"
+    file.write_text(f"import sys\nfrom coldtrail import Detector\n\nclass Rogue(Detector):\n    def score(self, tx):\n        {body}\n        return 0.1\n")
+    try:
+        with pytest.raises(DetectorError, match=said) as e, Booth(key) as booth:
+            run(booth, 3)
+        assert len(str(e.value)) < 1000
+    finally:
+        file.unlink()
+
+
+@pytest.mark.parametrize("line", ["name = 'x](http://evil)'", "name = '<b>x</b>'", "name = ''", "name = None", "author = '../someone'", "author = 'a|b'", "__doc__ = 'a | b'"])
+def test_a_name_cannot_smuggle_markup_onto_the_leaderboard(line):
+    key = f"zz_card_{os.getpid()}"
+    file = DETECTORS / f"{key}.py"
+    file.write_text(f"from coldtrail import Detector\n\nclass Card(Detector):\n    name, author = 'Fine', 'someone'\n    {line}\n")
+    try:
+        with pytest.raises(DetectorError, match="can't be shown"), Booth(key) as booth:
+            booth.card()
+    finally:
+        file.unlink()
+
+
 def test_a_detector_cannot_swap_the_dice():
     """One replaced random.Random when its file was loaded, so every month became one it knew. It scored 99.9."""
     loaded = """

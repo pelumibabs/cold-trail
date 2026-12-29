@@ -133,11 +133,11 @@
     if (!quiet || dt >= 30) {
       before = now; fx.fresh = false;
       advance(now, dt);
-      if (!seen) {
+      if (!seen && !fx.blank) {
         if (run) wake();
         return;
       }
-      const p = picture(now); brush.setTransform(p.dpr, 0, 0, p.dpr, 0, 0); S.draw(brush, W, H, p, now);
+      const p = picture(now); brush.setTransform(p.dpr, 0, 0, p.dpr, 0, 0); S.draw(brush, W, H, p, now); fx.blank = false;
     }
     // A walk always finishes, even if the reader has scrolled the field away.
     if (!document.hidden && (run || seen && (!calm.matches || fx.hour !== fx.hourTo || fx.sight !== fx.sightTo))) wake();
@@ -149,7 +149,7 @@
     W = stage.clientWidth; H = stage.clientHeight;
     const q = Math.min(2, devicePixelRatio || 1);
     if (canvas.width !== Math.round(W * q) || canvas.height !== Math.round(H * q)) { canvas.width = Math.round(W * q); canvas.height = Math.round(H * q); }
-    fx.look = null; setPlaces(); if (game) drawPlaces();
+    fx.look = null; fx.blank = true; setPlaces();   // a canvas that changes size goes black, even where nobody is looking if (game) drawPlaces();
     drawTrace(); refresh();
   }
 
@@ -190,6 +190,7 @@
       say(b.small, a ? purse(a, frozen) : gate());
       b.title = a ? about(a) : "";
       b.classList.toggle("from", id === from); b.classList.toggle("to", id === to);
+      b.setAttribute("aria-pressed", id === from || id === to);
       b.disabled = held() || frozen;
     }
   }
@@ -389,7 +390,7 @@
     } catch { return; } // offline, or GitHub has had enough of us: the game doesn't need it
     if (asked !== field || !Array.isArray(issues)) return;
     const best = new Map(), known = thieves.map((g) => g.moves);
-    for (const issue of issues.filter((i) => typeof i.body === "string" && i.body.includes(`"seed":${game.seed},`)).reverse().slice(0, REPLAYS)) {
+    for (const issue of issues.filter((i) => typeof i?.body === "string" && i.body.includes(`"seed":${game.seed},`)).reverse().slice(0, REPLAYS)) {
       const p = posted(issue);
       if (!p || known.some((moves) => twins(p.moves, moves))) continue;
       known.push(p.moves);
@@ -481,11 +482,14 @@
 
   // Makes the transfer at once, then draws the walk. The verdict shows when the walk ends.
   let walked = null;
+  let hand = null;      // where the keyboard was when Send was pressed. Buttons rest during the walk, and browsers drop the focus then.
   function send(sender, payee, amount) {
     const hour = game.hour, t = act(sender, payee, amount);
     if (payee === "Exit" && !watching) keep.set("played", 1);
     save();
     if (t.blocked || !game.accounts[sender].balance) from = to = null;
+    else if (!game.room(payee)) to = null;   // full, so somebody else has to receive
+    if (!watching) hand = document.activeElement;
     const n = game.trail.filter((x) => x.sender === sender && x.payee === payee).length;
     run = { who: sender === "Loot" ? payee : sender, from: sender, to: payee, amount, n, blocked: t.blocked, load: amount / E.LOOT, p: 0, at: performance.now(), for: watching ? 1000 : 1150, hour };
     if (calm.matches || !W) arrive(performance.now()); else draw();
@@ -498,6 +502,11 @@
     if (from && !watching) { if (own) share(Math.min(1, Number($("slide").value) / 100) || 0.35); else suggest(); }
     passTime(); draw();
     walked?.(); walked = null;
+    if (hand && [document.body, null, hand].includes(document.activeElement)) {
+      const back = [hand, places.Loot, ...E.NAMES.map((n) => places[n])].find((n) => n.isConnected && !n.disabled);
+      back?.focus({ preventScroll: true });
+    }
+    hand = null;
     if (game.over && !watching) setTimeout(finish, calm.matches ? 0 : 900);
   }
 
@@ -670,7 +679,7 @@
     return card;
   }));
   // The month data is only fetched when the reader gets near it.
-  new IntersectionObserver((hits, o) => { if (hits.some((x) => x.isIntersecting)) { o.disconnect(); document.head.append(el("script", { src: "months.js", onload: drawMonth })); } }, { rootMargin: "900px" }).observe($("month"));
+  new IntersectionObserver((hits, o) => { if (hits.some((x) => x.isIntersecting)) { o.disconnect(); document.head.append(el("script", { src: "months.js", onload: drawMonth, onerror: () => { $("month").hidden = true; $("monthLost").hidden = false; } })); } }, { rootMargin: "900px" }).observe($("month"));
 
   /* ---------- the welcome: how to play, and the terms ---------- */
 

@@ -13,9 +13,16 @@ from __future__ import annotations
 import importlib
 import json
 import os
+import re
 import subprocess
 import sys
+import threading
 from pathlib import Path
+
+try:
+    import resource
+except ImportError:  # Windows
+    resource = None
 
 from .detector import Detector, DetectorError, ask, load, read
 from .seal import seal
@@ -24,6 +31,8 @@ from .seal import seal
 # A detector may import these. They are loaded before the door shuts, because nothing can be read after that.
 PYTHON = ("bisect", "collections", "dataclasses", "functools", "heapq", "itertools", "math", "random", "statistics")
 HELPERS = ("detector", "ledger", "neurons", "trees", "weights")  # the website needs these too
+PATIENCE = 180  # seconds for one month. The slowest detector so far needs about two
+MEMORY = 2 * 10**9  # bytes
 KEEP = {"PATH", "HOME", "LANG", "LC_ALL", "SYSTEMROOT", "TEMP", "TMP", "TMPDIR", "LD_LIBRARY_PATH", "PYTHONHOME"}  # a detector has no use for the rest
 SHUT = ("os.", "subprocess.", "socket.", "ctypes.", "shutil.", "mmap.", "fcntl.", "signal.", "winreg.", "_winapi.", "sqlite3.", "urllib.", "http.", "pty.", "syslog.", "tempfile.", "glob.", "pathlib.")
 
@@ -58,24 +67,34 @@ class Booth(Detector):
     """Stands in for a detector and passes everything on to the process that holds the real one."""
 
     def __init__(self, key: str) -> None:
-        self.name = key
+        self.name, self.late = key, False
         root = str(Path(__file__).resolve().parents[1])
         self.process = subprocess.Popen(
             [sys.executable, "-c", "from coldtrail.booth import serve; serve()", key], cwd=root,
             env={k: v for k, v in os.environ.items() if k in KEEP} | {"PYTHONPATH": root}, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8")
+        self.clock = threading.Timer(PATIENCE, self._give_up)
+        self.clock.daemon = True
+        self.clock.start()
+
+    def _give_up(self) -> None:
+        self.late = True
+        self.process.kill()
+
+    def _stopped(self) -> DetectorError:
+        return DetectorError(f"{self.name} took more than {PATIENCE} seconds for one month" if self.late else f"{self.name} stopped in the middle of a month")
 
     def _say(self, *message) -> None:
         try:
             self.process.stdin.write(json.dumps(message) + "\n")
             self.process.stdin.flush()
-        except (BrokenPipeError, OSError) as e:
-            raise DetectorError(f"{self.name} stopped in the middle of a month") from e
+        except OSError as e:
+            raise self._stopped() from e
 
     def _hear(self):
         try:
-            answer = json.loads(self.process.stdout.readline())
-        except json.JSONDecodeError as e:
-            raise DetectorError(f"{self.name} stopped in the middle of a month") from e
+            answer = json.loads(self.process.stdout.readline(2000))
+        except ValueError as e:
+            raise self._stopped() from e
         if isinstance(answer, str):
             raise DetectorError(answer)
         return answer
@@ -83,7 +102,14 @@ class Booth(Detector):
     def card(self) -> dict[str, str]:
         """The detector's name, author and first line of its docstring."""
         self._say("card", None)
-        name, author, about = self._hear()
+        try:
+            name, author, about = self._hear()
+        except (TypeError, ValueError) as e:
+            raise DetectorError(f"{self.name} has no proper name, author and docstring") from e
+        # These go into the README's table and a link, so they can't hold markup.
+        for what, text, shape in (("name", name, r"[\w .,'+-]{1,30}"), ("author", author, r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})"), ("docstring", about, r"[^<>|\[\]`]{0,200}")):
+            if not isinstance(text, str) or not re.fullmatch(shape, text):
+                raise DetectorError(f"{self.name}: this {what} can't be shown on the leaderboard: {str(text)[:60]!r}")
         return {"name": name, "author": author, "about": about}
 
     def score(self, tx: dict) -> float:
@@ -97,6 +123,7 @@ class Booth(Detector):
         return self
 
     def __exit__(self, *_) -> None:
+        self.clock.cancel()
         self.process.kill()
         self.process.communicate()
 
@@ -110,6 +137,8 @@ def serve() -> None:
         for name in (*PYTHON, *(f"coldtrail.{name}" for name in HELPERS)):
             importlib.import_module(name)
         found = read(key)
+        if resource:
+            resource.setrlimit(resource.RLIMIT_AS, (MEMORY, resource.getrlimit(resource.RLIMIT_AS)[1]))
         seal()
         lock()
         cls = load(key, found)
@@ -119,10 +148,10 @@ def serve() -> None:
             if kind == "learn":
                 detector.learn(tx, *truth)
             elif kind == "card":
-                say([str(cls.name), str(cls.author), (cls.__doc__ or "").strip().split("\n")[0]])
+                say([cls.name, cls.author, (cls.__doc__ or "").strip().split("\n")[0]])
             else:
                 say(ask(detector, tx))
     except (PermissionError, ImportError) as e:
         say(f"{sys.argv[1]} reached for something a detector may not use ({e}). It can compute, remember, and import {', '.join(PYTHON)} and coldtrail.ledger.")
     except Exception as e:  # the message goes to the arena, which stops the month
-        say(str(e) if isinstance(e, DetectorError) else f"{sys.argv[1]} crashed: {e!r}")
+        say((str(e) if isinstance(e, DetectorError) else f"{sys.argv[1]} crashed: {e!r}")[:400])

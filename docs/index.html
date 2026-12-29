@@ -28,6 +28,7 @@
 <script defer src="app.js"></script>
 </head>
 <body>
+<noscript><p class="nojs">Cold Trail needs JavaScript to play. You can read about it and see the leaderboard <a href="https://github.com/pelumibabs/cold-trail">on GitHub</a>.</p></noscript>
 <dialog id="welcome" closedby="none" aria-labelledby="welcomeTitle">
   <form id="enter" novalidate>
     <h2 id="welcomeTitle" tabindex="-1">How to play</h2>
@@ -113,6 +114,7 @@
   <h2 id="board-title">One month at the bank, through each detector's eyes</h2>
   <p>Every dot is a transfer, and higher is more suspicious. Above the line it gets blocked. <b class="caught">Yellow is fraud caught</b>, <b class="missed">red is fraud that got through</b>, and <b class="honest">blue is an honest customer</b>.</p>
   <canvas id="month">One month of transfers</canvas>
+  <p id="monthLost" hidden>The chart didn't load. Reload the page to try again. The scores below are complete.</p>
   <div class="board" id="board"></div>
   <p class="fine">The chart shows one simulated month. Scores and percentages are averages over 40 others that no detector had seen. A score is the share of money saved, minus 10 points for every 1% of honest transfers blocked. The order doesn't carry over to the game, where Thicket is no harder to rob than Spike, or to <a href="https://github.com/pelumibabs/cold-trail/blob/main/RESEARCH.md#does-any-of-it-carry-over">payments made by other researchers</a>, where Apprentice comes first.</p>
 </section>
@@ -121,7 +123,7 @@
   <div>
     <h2 id="compete-title">Write an owl of your own</h2>
     <p>A detector is one Python file. It sees each transfer with seven signals and returns how suspicious it looks. The one to beat is Thicket, a hundred boosted trees. Murmur, twenty-four spiking neurons, is one or two points behind it. Open a pull request, and once it's merged other people can play against yours here.</p>
-    <p><a class="btn go" href="https://github.com/pelumibabs/cold-trail/blob/main/CONTRIBUTING.md">Enter a detector</a> <a class="btn" href="https://github.com/pelumibabs/cold-trail/fork">Fork the repo</a> <a class="btn" href="https://github.com/pelumibabs/cold-trail">Star it on GitHub</a></p>
+    <p class="acts"><a class="btn go" href="https://github.com/pelumibabs/cold-trail/blob/main/CONTRIBUTING.md">Enter a detector</a> <a class="btn" href="https://github.com/pelumibabs/cold-trail/fork">Fork the repo</a> <a class="btn" href="https://github.com/pelumibabs/cold-trail">Star it on GitHub</a></p>
   </div>
 <pre><code>from coldtrail import Detector
 

@@ -26,6 +26,7 @@ A fresh detector is made for every month, so you can keep state in `self`. Add `
 
 - Standard library only, plus `coldtrail.ledger`, so it can run in the browser.
 - No network, files, or reading the simulator's internals. A test checks the code, and your detector runs in a separate process that doesn't hold the answers. On Linux the kernel locks that process.
+- At most three minutes and 2 GB of memory for one month. The slowest detector here needs about a second.
 - Don't train on the public seeds in `coldtrail/score.py`. The ranking is played on 40 new months, so it wouldn't help.
 - Honest results are welcome even when they don't top the table. An unusual idea with a low score is still worth playing against.
 

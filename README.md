@@ -51,7 +51,7 @@ Then open a pull request. Once it's merged, people can play against your detecto
 | 7 | [Rulebook](coldtrail/detectors/rulebook.py) | **17.0** ± 1.2 | 63% | 4.61% | 1% | [@pelumibabs](https://github.com/pelumibabs) |
 <!-- /leaderboard -->
 
-**`Thicket` is the one to beat:** a hundred boosted trees, the standard tool for this job. `Murmur`, twenty-four spiking neurons on every account, is one or two points behind it.
+**`Thicket` is the one to beat:** a hundred boosted trees, the standard tool for this job. `Murmur`, twenty-four spiking neurons on every account, is one or two points behind it. `Scorecard` and `Apprentice` are too close to call: on another 60 new months they were half a point apart.
 
 Score is the share of money saved, minus 10 points for every 1% of honest transfers blocked. It is averaged over 40 simulated months drawn at random when the table was built, so nobody can have tuned a detector to them. ± is the standard error.
 

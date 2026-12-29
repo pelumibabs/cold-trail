@@ -349,7 +349,17 @@
      each one is played again here before it counts, so its moves really do get that much out. Copies and
      near copies of an earlier post or of a scripted thief are left out. Nothing here can tell who thought of the moves. */
   const REPLAYS = 60;
-  const twins = (a, b) => a.length === b.length && a.every((m, i) => m.slice(0, -1).join() === b[i].slice(0, -1).join() && Math.abs(m.at(-1) - b[i].at(-1)) <= 0.1 * b[i].at(-1));
+  // Moves that change nothing are dropped first: sums under 100 crumbs, and one wait cut into several.
+  function gist(moves) {
+    const kept = [];
+    for (const m of moves) {
+      if (m[0] === "wait" && kept.at(-1)?.[0] === "wait") kept.at(-1)[1] += m[1];
+      else if (m[0] === "wait" || m[3] >= 100) kept.push([...m]);
+    }
+    return kept;
+  }
+  const alike = (a, b) => a.length === b.length && a.every((m, i) => m.slice(0, -1).join() === b[i].slice(0, -1).join() && Math.abs(m.at(-1) - b[i].at(-1)) <= 0.1 * b[i].at(-1));
+  const twins = (a, b) => alike(gist(a), gist(b));
   let asked = "";
   function posted(issue) {
     const text = typeof issue.body === "string" && issue.body.length < 20000 ? /```json\s([\s\S]*?)```/.exec(issue.body)?.[1] : null;

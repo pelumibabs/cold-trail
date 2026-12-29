@@ -239,14 +239,16 @@ def test_a_detector_that_memorised_the_public_months_is_caught():
 
 PYTHON = {"bisect", "collections", "dataclasses", "functools", "heapq", "itertools", "math", "random", "statistics"}
 ALLOWED = PYTHON | {"coldtrail", *(f"coldtrail.{name}" for name in HELPERS if name != "detector")}
-OFF_LIMITS = {"open", "exec", "eval", "compile", "globals", "locals", "vars", "getattr", "setattr", "__import__", "breakpoint", "input"}
+OFF_LIMITS = {"open", "exec", "eval", "compile", "globals", "locals", "vars", "getattr", "setattr", "delattr", "type", "__import__", "breakpoint", "input"}
+# Parts of these two take the names of attributes, or code, as text. update_wrapper once led a detector to the simulator's memory.
+ONLY = {"functools": {"cache", "cached_property", "cmp_to_key", "lru_cache", "partial", "reduce", "total_ordering"}, "dataclasses": {"dataclass", "field"}}
 FRAMES = {"gi_frame", "cr_frame", "ag_frame", "tb_frame", "tb_next", "f_back", "f_locals", "f_globals", "f_builtins"}
 
 
 def leads_out(module, name):
     """Is this name another module? Which ones a module carries differs between Python versions, so all of them count."""
     found = getattr(importlib.import_module(module), name, None)
-    return isinstance(found, ModuleType) or found is None and name in sys.stdlib_module_names
+    return isinstance(found, ModuleType) or found is None and name in sys.stdlib_module_names or name not in ONLY.get(module, {name})
 
 
 def peeks(source):
@@ -265,6 +267,8 @@ def peeks(source):
                 found += [a.name for a in n.names if a.name.startswith("_") or leads_out(n.module, a.name)]
     owners = {id(n.value) for n in ast.walk(tree) if isinstance(n, ast.Attribute)}
     for n in ast.walk(tree):
+        if isinstance(n, ast.Constant) and isinstance(n.value, str) and "__" in n.value:
+            found.append("a name like __this__ in a text")
         if isinstance(n, ast.Name) and (n.id in OFF_LIMITS or n.id.startswith("__") or n.id in modules and id(n) not in owners):  # no passing modules around
             found.append(n.id)
         elif isinstance(n, ast.MatchClass):  # `case Thing(__globals__=g)` reads an attribute without a dot
@@ -288,7 +292,8 @@ def test_detectors_only_use_what_they_are_given(key):
     "import sys", "from coldtrail.bank import run", "from coldtrail import bank", "from . import thicket", "open('x')", "f.__globals__",
     "import random\nrandom._os.sys", "import statistics as s\ns.sys", "from statistics import sys", "from random import _os", "import statistics\n[statistics][0].sys", "(i for i in x).gi_frame.f_back",
     "import random\nrandom.Random = Mine", "from coldtrail import Detector\nDetector.score = f", "import heapq as h\ndel h.heappop",
-    "__builtins__['open']('x')", "import coldtrail\ncoldtrail.detector.importlib", "import coldtrail.ledger", "match f:\n    case object(__globals__=g): pass", "from coldtrail.ledger import math",
+    "__builtins__['open']('x')", "import coldtrail\ncoldtrail.detector.importlib", "import coldtrail.ledger", "match f:\n    case object(__globals__=g): pass", "import functools\nfunctools.update_wrapper(x, f, assigned=[a])", "from functools import wraps",
+    "from functools import singledispatch", "import dataclasses\ndataclasses.make_dataclass('X', [a])", "type('X', (), {a: b})", "'{0.__globals__}'.format(f)", "from coldtrail.ledger import math",
 ])
 def test_a_detector_that_peeks_is_refused(trick):
     assert peeks(trick)
@@ -319,6 +324,22 @@ class Spy(Detector):
             assert all(s == 0 for _, _, s in run(booth, 3).log[:200])
         importlib.invalidate_caches()
         assert run(load(key)(), 3).log[0][2] == 1  # the same spy, let loose next to the simulator
+    finally:
+        file.unlink()
+
+
+@pytest.mark.parametrize("reach", [
+    'open(f"/proc/{os.getppid()}/mem", "rb")', "open(__file__, 'a')", "open('/etc/hosts')", "os.system('true')", "os.kill(os.getppid(), 0)", "os.remove('nothing')",
+    "__import__('subprocess').run(['true'])", "__import__('socket').socket()", "__import__('ctypes').CDLL(None)", "os.open('x', os.O_RDONLY)", "os.fork()",
+    "__import__('_posixsubprocess').fork_exec()", "__import__('coldtrail.booth').booth.subprocess._fork_exec()"])
+def test_the_booth_is_locked(reach):
+    """The code check can be fooled. One detector that passed it read the simulator's memory, so the booth holds even a detector that can run anything."""
+    key = f"zz_fox_{os.getpid()}"
+    file = DETECTORS / f"{key}.py"
+    file.write_text(f"import os\nfrom coldtrail import Detector\n\nclass Fox(Detector):\n    def score(self, tx):\n        {reach}\n        return 0.0\n")
+    try:
+        with pytest.raises(DetectorError, match="may not use"), Booth(key) as booth:
+            run(booth, 3)
     finally:
         file.unlink()
 

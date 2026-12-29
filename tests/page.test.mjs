@@ -120,7 +120,8 @@ test("the players' board leaves out copies, near copies and hauls nobody made", 
   while (!E.replay(seed, new make(), own).gateOpen()) own.push(["wait", 1]);
   own.push(["send", "Wren", "Exit", 900]);
   const post = (login, moves, more = {}) => ({ user: { login }, body: "```json\n" + JSON.stringify({ seed, detector: key, moves, ...more }) + "\n```" });
-  const issues = [post("late-copy", own.map((m) => m[0] === "send" ? [...m.slice(0, 3), m[3] + 1] : m)), post("honest", own, { cashed: 50000 }), post("nudger", nudged), post("copier", top), post("liar", [["send", "Loot", "Exit", 50000]]), post("odd", [["send", ["Loot"], "Wren", 9]])];
+  const padded = [...own.flatMap((m) => m[1] === 6 ? [["wait", 3], ["wait", 3]] : [m]), ["send", "Wren", "Heron", 5]];   // the same game with nothing moves in it
+  const issues = [post("padder", padded), post("late-copy", own.map((m) => m[0] === "send" ? [...m.slice(0, 3), m[3] + 1] : m)), post("honest", own, { cashed: 50000 }), post("nudger", nudged), post("copier", top), post("liar", [["send", "Loot", "Exit", 50000]]), post("odd", [["send", ["Loot"], "Wren", 9]])];
   page.window.fetch = async () => ({ ok: true, json: async () => issues });
   await finish(page); await page.pass(200);
   const names = [...page.window.document.querySelectorAll("#players li span")].map((n) => n.textContent);

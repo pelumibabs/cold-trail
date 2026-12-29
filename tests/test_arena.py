@@ -12,9 +12,10 @@ from types import ModuleType
 import pytest
 
 from coldtrail import Detector
-from coldtrail.__main__ import HELPERS, describe, month, standing
+from coldtrail.__main__ import describe, month, standing
 from coldtrail.bank import TACTICS, Dice, run
-from coldtrail.booth import Booth
+from coldtrail.booth import HELPERS, PYTHON, Booth
+from coldtrail.seal import can_seal
 from coldtrail.detector import DetectorError, ask, keys, load
 from coldtrail.ledger import SIGNALS, Account, Ledger
 from coldtrail.score import SEEDS, evaluate, fresh_months
@@ -238,8 +239,7 @@ def test_a_detector_that_memorised_the_public_months_is_caught():
     assert evaluate(Parrot, fresh_months()[:3]).score < 5
 
 
-PYTHON = {"bisect", "collections", "dataclasses", "functools", "heapq", "itertools", "math", "random", "statistics"}
-ALLOWED = PYTHON | {"coldtrail", *(f"coldtrail.{name}" for name in HELPERS if name != "detector")}
+ALLOWED = {*PYTHON} | {"coldtrail", *(f"coldtrail.{name}" for name in HELPERS if name != "detector")}
 OFF_LIMITS = {"open", "exec", "eval", "compile", "globals", "locals", "vars", "getattr", "setattr", "delattr", "type", "__import__", "breakpoint", "input"}
 # Parts of these two take the names of attributes, or code, as text. update_wrapper once led a detector to the simulator's memory.
 ONLY = {"functools": {"cache", "cached_property", "cmp_to_key", "lru_cache", "partial", "reduce", "total_ordering"}, "dataclasses": {"dataclass", "field"}}
@@ -339,10 +339,60 @@ def test_the_booth_is_locked(reach):
     file = DETECTORS / f"{key}.py"
     file.write_text(f"import os\nfrom coldtrail import Detector\n\nclass Fox(Detector):\n    def score(self, tx):\n        {reach}\n        return 0.0\n")
     try:
-        with pytest.raises(DetectorError, match="may not use"), Booth(key) as booth:
+        with pytest.raises(DetectorError, match="may not use|No module named|not permitted"), Booth(key) as booth:
             run(booth, 3)
     finally:
         file.unlink()
+
+
+# Ways past the lock that Python can offer: other interpreters don't have it, and code in the same process can take it apart.
+WAYS_ROUND = {
+    "another interpreter": """
+try:
+    import _interpreters as I
+    print(I.exec(I.create(), "open('/etc/passwd')"))
+except ImportError:
+    import _xxsubinterpreters as I
+    I.run_string(I.create(), "open('/etc/passwd')")""",
+    "the lock's own code": """
+import gc
+hook = next(o for o in gc.get_objects() if getattr(o, "__name__", "") == "hook" and hasattr(o, "__code__"))
+hook.__code__ = (lambda a, b, c: lambda event, args: (a, b, c) and None)(1, 1, 1).__code__
+open("/etc/passwd")""",
+    "the lock's own list": "import coldtrail.booth as b\nb.SHUT = ()\nif os.system('true'): raise OSError('not permitted')",
+    "a module that keeps quiet": "import readline\nreadline.write_history_file('/tmp/cold-trail-was-here')\nprint('OUT')",
+}
+
+
+@pytest.mark.skipif(not can_seal(), reason="only Linux can seal a process")
+@pytest.mark.parametrize("way", WAYS_ROUND)
+def test_the_kernel_holds_when_python_does_not(way):
+    code = f"import os, coldtrail.booth as booth\nbooth.seal() and booth.lock()\n{WAYS_ROUND[way]}\nprint('OUT')"
+    done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, cwd=ROOT)
+    assert "OUT" not in done.stdout and done.returncode, done.stdout
+
+
+@pytest.mark.skipif(not can_seal(), reason="only Linux can seal a process")
+def test_a_sealed_process_can_only_compute():
+    """With no help from Python at all: straight to the kernel through ctypes."""
+    code = """
+import ctypes, os, threading
+from coldtrail.seal import seal
+assert seal()
+c, no = ctypes.CDLL(None, use_errno=True), []
+for name, *args in [("open", b"/etc/passwd", 0), ("openat", -100, b"/etc/passwd", 0), ("creat", b"/tmp/x", 0), ("fork",), ("execv", b"/bin/true", None), ("socket", 2, 1, 0), ("socket", 1, 1, 0),
+                    ("kill", os.getppid(), 0), ("ptrace", 16, os.getppid(), 0, 0), ("process_vm_readv", os.getppid(), None, 0, None, 0, 0), ("unlink", b"/tmp/x"), ("dup", 1), ("memfd_create", b"x", 0), ("syscall", 425, 1, 0), ("syscall", 437, -100, b"/etc/passwd", 0, 0)]:
+    ctypes.set_errno(0)
+    if getattr(c, name)(*args) != -1 or ctypes.get_errno() != 1:
+        no.append(name)
+try:
+    threading.Thread(target=print).start(); no.append("thread")
+except RuntimeError:
+    pass
+print(no, sum(x * x for x in range(10**5)) > 0, len(bytearray(10**8)))
+"""
+    done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, cwd=ROOT)
+    assert done.stdout.split() == ["[]", "True", "100000000"], done.stdout + done.stderr
 
 
 def test_a_detector_cannot_swap_the_dice():

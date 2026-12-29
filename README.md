@@ -62,7 +62,7 @@ Score is the share of money saved, minus 10 points for every 1% of honest transf
 - **A good bank guard isn't always a good owl.** `Thicket` is far ahead of `Spike` at the bank, yet in the game it is no harder to rob.
 - **A high score doesn't travel.** On 1.75 million payments simulated by [other researchers](RESEARCH.md#does-any-of-it-carry-over), every detector here goes nearly blind, except `Apprentice`, the one that keeps learning.
 - **Neither does a finding.** At this bank, memory is worth 29 points or more to a small network that sees only the transfer, and sending whole spikes costs 2 to 10. On the other payments the same memory doesn't help. Boosted trees win in both places.
-- **Simulated fraud leaks.** Six giveaways and four ways to rig the scoring have been found and closed here. One giveaway was worth 92 points to five lines of code.
+- **Simulated fraud leaks.** Six giveaways, four ways to rig the scoring and a weak lock have been found and closed here. One giveaway was worth 92 points to five lines of code.
 
 The tests, the numbers and what they don't show are in [RESEARCH.md](RESEARCH.md).
 

@@ -14,14 +14,14 @@ from pathlib import Path
 
 from . import dataset
 from .bank import TACTICS, run
-from .booth import Booth
+from .booth import HELPERS, Booth
+from .seal import can_seal
 from .detector import DetectorError, keys
 from .game import IllegalMove
 from .score import SEEDS, fresh_months, referee
 
 ROOT = Path(__file__).resolve().parents[1]
 START, END = "<!-- leaderboard -->", "<!-- /leaderboard -->"
-HELPERS = ("detector", "ledger", "neurons", "trees", "weights")  # what a detector may import, so the website needs them too
 IN_JAVASCRIPT = ("rulebook", "scorecard", "spike", "flock", "thicket")
 
 pct = lambda x, d=0: f"{100 * x:.{d}f}%"
@@ -110,6 +110,8 @@ def main() -> int:
     sub.add_parser("leaderboard")
     sub.add_parser("add-game").add_argument("file", type=Path)
     a = p.parse_args()
+    if a.cmd != "add-game" and not can_seal():
+        print("Only Linux can fully lock a detector in. On this computer, run only detectors whose code you have read.", file=sys.stderr)
     try:
         if a.cmd == "leaderboard":
             leaderboard()

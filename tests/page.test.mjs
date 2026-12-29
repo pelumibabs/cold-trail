@@ -11,11 +11,12 @@ const SCRIPTS = ["weights", "trees", "engine", "leaderboard", "scene", "charts",
 // A pen that accepts every order and draws nothing.
 const pen = () => new Proxy({}, { get: (own, k) => k in own ? own[k] : (k === "measureText" ? () => ({ width: 10 }) : () => pen()), set: (own, k, v) => { own[k] = v; return true; } });
 
-function open({ hash = "", kept = {}, issues = null } = {}) {
+function open({ hash = "", kept = {}, issues = null, clock = null } = {}) {
   const errors = [], talk = new VirtualConsole();
   talk.on("jsdomError", (e) => errors.push(e)); talk.on("error", (e) => errors.push(e));
   const { window } = new JSDOM(read("index.html").replace(/<script[^>]*src[^>]*><\/script>/g, ""), { runScripts: "outside-only", url: "https://cold.test/" + hash, virtualConsole: talk });
   let now = 0, frames = [], timers = [];
+  if (clock) window.Date = class extends window.Date { constructor(...a) { super(...(a.length ? a : [clock.now])); } };
   window.requestAnimationFrame = (f) => frames.push(f);
   window.setTimeout = (f, ms = 0) => timers.push([now + ms, f]);
   Object.defineProperty(window, "performance", { value: { now: () => now } });
@@ -143,4 +144,20 @@ test("the players' board leaves out copies, near copies and hauls nobody made", 
   assert.deepEqual(names, ["honest"]);
   assert.match(page.text("#players"), /900/);
   assert.deepEqual(page.errors, []);
+});
+
+test("a daily heist that runs past midnight belongs to the day it began", async () => {
+  const clock = { now: new Date(2027, 0, 5, 23, 55).getTime() }, page = open({ clock }), kept = (k) => JSON.parse(page.window.localStorage.getItem("coldtrail." + k));
+  page.click("#agree"); page.submit("#enter");
+  assert.match(page.text("#daily"), /No. 9/);
+  rest(page, "1 hour");
+  clock.now = new Date(2027, 0, 6, 0, 10).getTime();
+  await finish(page);
+  assert.equal(kept("daily").last, 9); assert.match(page.text("#tomorrow"), /No. 9 done.*No. 10 is already open/);
+  assert.match(decodeURIComponent(page.$("#donate").href), /Heist No. 9/);
+  page.click("#expert"); page.click("#watch");   // off to the best thief and back
+  assert.ok(!page.$("#ending").hidden); assert.match(page.text("#tomorrow"), /No. 9 done/);
+  page.click("#daily"); assert.match(page.text("#daily"), /No. 10.*One try/); assert.ok(!page.text("#route").startsWith("Game over"));
+  await finish(page);
+  assert.deepEqual([kept("daily").last, kept("daily").streak], [10, 2]); assert.deepEqual(page.errors, []);
 });

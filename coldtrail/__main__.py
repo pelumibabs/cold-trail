@@ -39,7 +39,17 @@ def table(rows: list[dict]) -> str:
 def report(r: dict) -> str:
     """What `score` prints: the row for the README, and what it leaves out."""
     tactics = ", ".join(f"{t} {pct(r['by_tactic'][t])}" for t in TACTICS)
-    return f"{table([r])}\n\nMoney saved by tactic: {tactics}.\nScore on the eight public months: {r['public']}."
+    return f"{table([r]).replace('| 1 |', '| new |')}\n\nMoney saved by tactic: {tactics}.\nScore on the eight public months: {r['public']}."
+
+
+def standing(r: dict) -> str:
+    """Where a new score would land among the detectors on the site."""
+    file = ROOT / "docs/leaderboard.js"
+    if not file.exists():
+        return ""
+    others = [o for o in json.loads(file.read_text(encoding="utf-8").split("=", 1)[1].strip().rstrip(";"))["rows"] if o["key"] != r["key"]]
+    ahead = [o for o in others if o["score"] > r["score"]]
+    return f"That would be number {len(ahead) + 1} of {len(others) + 1}" + (f", behind {ahead[-1]['name']} at {ahead[-1]['score']}." if ahead else ". Nobody is ahead of you.")
 
 
 def month(key: str) -> dict:
@@ -109,7 +119,8 @@ def main() -> int:
                 return 1
             row = describe(a.name, fresh_months())
             print(report(row))
-            if row["public"] - row["score"] > 8:
+            print(standing(row))
+            if row["public"] - row["score"] > max(8, 7.5 * row["error"]):  # three standard errors, with only eight public months
                 print("It does much better on the public months than on new ones. It may be tuned to them.")
         else:
             print("Added." if dataset.add(a.file.read_text()) else "Already in the dataset.")

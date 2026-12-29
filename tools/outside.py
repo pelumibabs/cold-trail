@@ -40,7 +40,7 @@ from coldtrail.detector import load  # noqa: E402
 DELAY = 7 * 24  # hours until a fraud is known
 LEARN, CHOOSE, TEST = (7, 105), (105, 122), (129, 183)  # days, counted from April 1
 BOOK = (129, 136)  # the Handbook's own test week, August 8 to 14
-RATES, TRIES, STARTS, STEPS, BATCH, NEURONS = (0.05, 0.1, 0.2), (1, 2), range(11, 17), 1500, 256, 24
+RATES, TRIES, STARTS, STEPS, BATCH, NEURONS = (0.02, 0.05, 0.1, 0.2), (1, 2), range(11, 17), 1500, 256, 24
 KINDS = ("spikes", "no spikes", "no memory")
 NAMES = ("size", "stranger", "night", "today", "week", "spent", "shop", "card", "amount", "hour", "noon")
 ITSELF = [8, 9, 10]  # what the payment says by itself: the amount and the time of day

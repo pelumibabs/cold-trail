@@ -61,7 +61,7 @@ Score is the share of money saved, minus 10 points for every 1% of honest transf
 
 - **A good bank guard isn't always a good owl.** `Thicket` is far ahead of `Spike` at the bank, yet in the game it is no harder to rob.
 - **Memory helps, spikes cost.** I trained the same small network 36 times. With only the transfer itself to look at, a leaking memory is worth 29 points or more. Sending whole spikes in place of a smooth signal costs about 2 points when the network sees everything, and 10 when it doesn't.
-- **Simulated fraud leaks.** Six giveaways and three ways to rig the scoring have been found and closed here. One giveaway was worth 92 points to five lines of code.
+- **Simulated fraud leaks.** Six giveaways and four ways to rig the scoring have been found and closed here. One giveaway was worth 92 points to five lines of code.
 
 The tests, the numbers and what they don't show are in [RESEARCH.md](RESEARCH.md).
 

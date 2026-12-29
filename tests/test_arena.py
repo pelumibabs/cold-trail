@@ -12,7 +12,7 @@ from types import ModuleType
 import pytest
 
 from coldtrail import Detector
-from coldtrail.__main__ import HELPERS, describe, month
+from coldtrail.__main__ import HELPERS, describe, month, standing
 from coldtrail.bank import TACTICS, Dice, run
 from coldtrail.booth import Booth
 from coldtrail.detector import DetectorError, ask, keys, load
@@ -21,6 +21,7 @@ from coldtrail.score import SEEDS, evaluate, fresh_months
 
 
 DETECTORS = Path(importlib.import_module("coldtrail.detectors").__path__[0])
+ROOT = Path(__file__).resolve().parents[1]
 
 
 class Open(Detector):
@@ -371,6 +372,13 @@ class Dice(Detector):
         assert random.Random is before and f"coldtrail.detectors.{key}" not in sys.modules
     finally:
         file.unlink()
+
+
+def test_a_score_says_where_it_would_land():
+    n = len(json.loads((ROOT / "docs/leaderboard.js").read_text(encoding="utf-8").split("=", 1)[1].strip().rstrip(";"))["rows"])
+    assert standing({"key": "new", "score": 101.0}) == f"That would be number 1 of {n + 1}. Nobody is ahead of you."
+    assert standing({"key": "new", "score": -10_000.0}).startswith(f"That would be number {n + 1} of {n + 1}, behind ")
+    assert standing({"key": "thicket", "score": 101.0}).startswith(f"That would be number 1 of {n}")
 
 
 def test_the_arena_never_imports_a_detector():
